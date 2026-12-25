@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatPane } from "./chat-pane";
 import { DocumentPane } from "./document-pane";
-import { Sidebar } from "./sidebar";
-import { TopBar, type ShellUser } from "./top-bar";
+import { Sidebar, type LibraryFolder } from "./sidebar";
+import { TopBar, type CurrentDocument, type ShellUser } from "./top-bar";
 
 interface AppShellProps {
   user: ShellUser;
   signOut: () => Promise<void>;
+  library: LibraryFolder[];
+  current: CurrentDocument;
 }
 
-export function AppShell({ user, signOut }: AppShellProps) {
+export function AppShell({ user, signOut, library, current }: AppShellProps) {
   // Only matters from 768 to 1023 px, where the chat slides over the document.
   const [chatOpen, setChatOpen] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
@@ -38,6 +40,7 @@ export function AppShell({ user, signOut }: AppShellProps) {
     <div className="flex h-dvh flex-col overflow-hidden">
       <div inert={chatOpen}>
         <TopBar
+          current={current}
           user={user}
           signOut={signOut}
           onOpenChat={() => setChatOpen(true)}
@@ -45,7 +48,7 @@ export function AppShell({ user, signOut }: AppShellProps) {
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        <Sidebar inert={chatOpen} />
+        <Sidebar library={library} currentId={current.id} inert={chatOpen} />
         <DocumentPane inert={chatOpen} />
         {chatOpen && (
           <div

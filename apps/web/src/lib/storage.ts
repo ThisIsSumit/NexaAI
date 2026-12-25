@@ -1,0 +1,48 @@
+import { HeadObjectCommand, NotFound, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { parseEnv, s3ClientConfig, storageEnvSchema } from "@nexa/shared";
+
+const UPLOAD_URL_SECONDS = 15 * 60;
+
+let storage: { client: S3Client; bucket: string } | undefined;
+
+function getStorage() {
+  if (!storage) {
+    const env = parseEnv(storageEnvSchema, process.env);
+    storage = { client: new S3Client(s3ClientConfig(env)), bucket: env.S3_BUCKET };
+  }
+  return storage;
+}
+
+interface UploadObject {
+  storageKey: string;
+  mime: string;
+  sizeBytes: number;
+}
+
+/** The size and type are part of the signature, so storage refuses anything else. */
+export function createUploadUrl({ storageKey, mime, sizeBytes }: UploadObject) {
+  const { client, bucket } = getStorage();
+  const command = new PutObjectCommand({
+    Bucket: bucket,
+    Key: storageKey,
+    ContentType: mime,
+    ContentLength: sizeBytes,
+  });
+  return getSignedUrl(client, command, {
+    expiresIn: UPLOAD_URL_SECONDS,
+    signableHeaders: new Set(["host", "content-type", "content-length"]),
+  });
+}
+
+/** Null when nothing has been uploaded yet. */
+export async function getUploadedSize(storageKey: string) {
+  const { client, bucket } = getStorage();
+  try {
+    const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: storageKey }));
+    return head.ContentLength ?? 0;
+  } catch (error) {
+    if (error instanceof NotFound) return null;
+    throw error;
+  }
+}

@@ -14,7 +14,7 @@ An AI document workspace. Upload documents, ask questions, and get answers that 
 
 ## Setup
 
-You need Node.js 22.12 or later, pnpm 10 and Docker.
+You need Node.js 22.13 or later, pnpm 10 and Docker.
 
 ```bash
 pnpm install
@@ -45,6 +45,19 @@ Postgres uses host port 5433 so it does not clash with one already on 5432. To c
 Go to http://localhost:3000/app, enter any email address, and open the link that arrives at http://localhost:8025. To use the seeded data, sign in as `demo@example.com`. The first sign-in creates the user and their workspace together.
 
 To enable Google, create an OAuth client at https://console.cloud.google.com/apis/credentials with the redirect URI `http://localhost:3000/api/auth/callback/google`, then set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`.
+
+## Uploading documents
+
+Uploads are at http://localhost:3000/app/upload. Files must be PDF, DOCX, TXT or MD, up to 50 MB and 500 pages. Scanned PDFs are not supported yet, because they contain no text.
+
+Set `LLM_API_KEY` in `.env` to an OpenAI key and restart the worker. Without it, documents stop at the embedding step with an error. Processing a document sends its text to OpenAI.
+
+1. `POST /api/documents` creates the document and returns a presigned URL. The browser sends the file straight to storage.
+2. `POST /api/documents/[id]/complete` checks that the file arrived, then queues an `ingest` job. Retry uses the same route.
+3. The worker (`apps/worker/src/ingest`) parses, chunks and embeds the file, and publishes each status on Redis.
+4. `GET /api/documents/[id]/events` streams those statuses to the browser.
+
+In production, the storage bucket needs a CORS rule that allows `PUT` with a `Content-Type` header from the app's address. MinIO allows this by default.
 
 ## Access rules
 

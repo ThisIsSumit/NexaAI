@@ -3,7 +3,12 @@ import { LogoMark } from "../logo";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { ChatIcon, SearchIcon } from "../ui/icons";
-import { openDocument } from "./sample-data";
+
+export interface CurrentDocument {
+  id: string;
+  name: string;
+  folder: string;
+}
 
 export interface ShellUser {
   name: string;
@@ -23,26 +28,27 @@ export function initials(name: string) {
 }
 
 interface TopBarProps {
+  current: CurrentDocument;
   user: ShellUser;
   signOut: () => Promise<void>;
   onOpenChat: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
 }
 
-export function TopBar({ user, signOut, onOpenChat, chatButtonRef }: TopBarProps) {
+export function TopBar({ current, user, signOut, onOpenChat, chatButtonRef }: TopBarProps) {
   return (
     <header className="flex h-[61px] shrink-0 items-center gap-4 border-b border-divider px-[18px]">
       <LogoMark />
       <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
         <ol className="flex text-[14px] whitespace-nowrap">
           <li className="text-faint max-md:hidden">
-            {openDocument.folder}
+            {current.folder}
             <span aria-hidden="true" className="px-1.5">
               /
             </span>
           </li>
           <li aria-current="page" className="truncate">
-            {openDocument.name}
+            {current.name}
           </li>
         </ol>
       </nav>

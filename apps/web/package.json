@@ -11,8 +11,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@nexa/db": "workspace:*",
     "@nexa/shared": "workspace:*",
+    "bullmq": "^6.9.1",
     "ioredis": "^5.0.0",
     "next": "^15.5.31",
     "next-auth": "5.0.0-beta.32",

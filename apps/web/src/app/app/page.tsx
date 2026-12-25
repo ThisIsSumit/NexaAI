@@ -1,20 +1,17 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { signOut } from "@/auth";
-import { AppShell } from "@/components/shell/app-shell";
+import { UploadScreen } from "@/components/upload/upload-screen";
+import { toUploadItems } from "@/lib/documents";
 import { getWorkspaceContext } from "@/lib/workspace";
 
-export const metadata: Metadata = { title: "Workspace · Nexa" };
-
-async function signOutAction() {
-  "use server";
-  await signOut({ redirectTo: "/signin" });
-}
-
+/** Opens the newest document, or the upload screen when nothing is ready yet. */
 export default async function WorkspacePage() {
   const context = await getWorkspaceContext();
   if (!context) redirect("/signin");
 
-  const email = context.user.email ?? "";
-  return <AppShell user={{ name: context.user.name || email, email }} signOut={signOutAction} />;
+  const documents = await context.data.listDocuments();
+  const newest = documents
+    .filter(({ status }) => status === "ready")
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  if (newest) redirect(`/app/documents/${newest.id}`);
+  return <UploadScreen initial={toUploadItems(documents)} />;
 }

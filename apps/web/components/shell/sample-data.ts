@@ -1,31 +1,28 @@
-import type { DocumentStatus } from "@nexa/shared";
+import type { LibraryFolder } from "./sidebar";
 
-// Placeholder content from the workspace design. Real data replaces it in later phases.
-
-interface LibraryFolder {
-  name: string;
-  documents: { name: string; status: DocumentStatus }[];
-}
+// Placeholder content from the workspace design. The document and chat panes still show it, until
+// the viewer and chat are built. The library is only used in tests.
 
 export const library: LibraryFolder[] = [
   {
+    id: "f1",
     name: "Lease & housing",
     documents: [
-      { name: "Lease_Agreement.pdf", status: "ready" },
-      { name: "Rent_Receipts.pdf", status: "ready" },
+      { id: "d1", name: "Lease_Agreement.pdf", status: "ready" },
+      { id: "d2", name: "Rent_Receipts.pdf", status: "ready" },
     ],
   },
   {
+    id: "f2",
     name: "Research",
     documents: [
-      { name: "Q3_Research.pdf", status: "chunking" },
-      { name: "Interview_Notes.pdf", status: "ready" },
+      { id: "d3", name: "Q3_Research.pdf", status: "chunking" },
+      { id: "d4", name: "Interview_Notes.pdf", status: "ready" },
     ],
   },
 ];
 
 export const openDocument = {
-  folder: "Lease & housing",
   name: "Lease_Agreement.pdf",
   location: "p. 4 · §7.2",
   sections: [

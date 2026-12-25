@@ -20,7 +20,7 @@ export function Logo() {
   return (
     <span className="flex items-center gap-3">
       <LogoMark />
-      <span className="font-heading font-bold tracking-tight">Nexa</span>
+      <span className="font-heading text-[18px] font-bold tracking-tight">Nexa</span>
     </span>
   );
 }

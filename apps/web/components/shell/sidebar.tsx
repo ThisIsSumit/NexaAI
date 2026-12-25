@@ -1,14 +1,27 @@
 "use client";
 
+import type { DocumentStatus } from "@nexa/shared";
+import Link from "next/link";
 import { useState } from "react";
 import { cx } from "../ui/cx";
 import { IconButton } from "../ui/icon-button";
 import { FileIcon, PlusIcon, SidebarIcon } from "../ui/icons";
 import { pillStatus, StatusPill } from "../ui/status-pill";
 import { Tooltip } from "../ui/tooltip";
-import { library, openDocument } from "./sample-data";
 
-export function Sidebar({ inert }: { inert: boolean }) {
+export interface LibraryFolder {
+  id: string;
+  name: string;
+  documents: { id: string; name: string; status: DocumentStatus }[];
+}
+
+interface SidebarProps {
+  library: LibraryFolder[];
+  currentId: string;
+  inert: boolean;
+}
+
+export function Sidebar({ library, currentId, inert }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   // Text stays in the page when collapsed, so screen readers still get every file name.
   const fade = cx("transition-opacity duration-150", collapsed && "opacity-0");
@@ -38,7 +51,7 @@ export function Sidebar({ inert }: { inert: boolean }) {
 
       <nav aria-label="Documents" className="px-2.5 whitespace-nowrap">
         {library.map((folder) => (
-          <section key={folder.name} className="not-first:pt-0.5">
+          <section key={folder.id} className="not-first:pt-0.5">
             <h3
               className={cx("mt-[11px] px-2 pb-0.5 font-sans text-[12px]/[18px] text-faint", fade)}
             >
@@ -46,16 +59,16 @@ export function Sidebar({ inert }: { inert: boolean }) {
             </h3>
             <ul>
               {folder.documents.map((document) => {
-                const current = document.name === openDocument.name;
+                const current = document.id === currentId;
                 const status = pillStatus[document.status];
                 return (
-                  <li key={document.name}>
+                  <li key={document.id}>
                     <Tooltip text={document.name} disabled={!collapsed} className="w-full">
-                      <button
-                        type="button"
-                        aria-current={current || undefined}
+                      <Link
+                        href={status === "ready" ? `/app/documents/${document.id}` : "/app/upload"}
+                        aria-current={current ? "page" : undefined}
                         className={cx(
-                          "flex h-9 w-full cursor-pointer items-center gap-[11px] overflow-hidden rounded-[9px] pr-2 text-left text-[14px] transition-[padding,background-color] duration-200",
+                          "flex h-9 w-full items-center gap-[11px] overflow-hidden rounded-[9px] pr-2 text-left text-[14px] transition-[padding,background-color] duration-200",
                           collapsed ? "pl-3.5" : "pl-[9px]",
                           current ? "bg-selected" : "hover:bg-surface",
                         )}
@@ -69,7 +82,7 @@ export function Sidebar({ inert }: { inert: boolean }) {
                         />
                         <span className={cx("min-w-0 flex-1 truncate", fade)}>{document.name}</span>
                         {status !== "ready" && !collapsed && <StatusPill status={status} />}
-                      </button>
+                      </Link>
                     </Tooltip>
                   </li>
                 );
@@ -79,13 +92,13 @@ export function Sidebar({ inert }: { inert: boolean }) {
         ))}
 
         <Tooltip text="Add documents" disabled={!collapsed} className="mt-[18px] w-full">
-          <button
-            type="button"
-            className="flex h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-[10px] border border-dashed border-border text-[14px] text-muted transition-colors duration-150 hover:bg-surface hover:text-text"
+          <Link
+            href="/app/upload"
+            className="flex h-[42px] w-full items-center justify-center gap-1.5 overflow-hidden rounded-[10px] border border-dashed border-border text-[14px] text-muted transition-colors duration-150 hover:bg-surface hover:text-text"
           >
             <PlusIcon width={12} height={12} className="shrink-0" />
             <span className={cx(collapsed && "sr-only")}>Add documents</span>
-          </button>
+          </Link>
         </Tooltip>
       </nav>
     </aside>

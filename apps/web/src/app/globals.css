@@ -28,6 +28,8 @@
   --ink: #141a33;
   --ink-soft: #2a3050;
   --highlight: #d0c7fc;
+  --paper-line: #c8cee2;
+  --tile: #20204d;
 }
 
 @theme inline {
@@ -54,10 +56,24 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-highlight: var(--highlight);
+  --color-paper-line: var(--paper-line);
+  --color-tile: var(--tile);
 
   --font-heading: var(--font-inter-tight), sans-serif;
   --font-sans: var(--font-inter), sans-serif;
   --font-mono: var(--font-jetbrains-mono), monospace;
+
+  --background-image-shimmer: linear-gradient(
+    90deg,
+    var(--accent-soft),
+    var(--accent),
+    var(--accent-soft),
+    var(--accent),
+    var(--accent-soft)
+  );
+  --animate-shimmer: shimmer 3s linear infinite;
+  --animate-float: float 5s ease-in-out infinite;
+  --animate-pop: pop 280ms ease-out;
 
   /* A lightly damped spring: overshoots by about 3%, then settles. */
   --ease-spring: linear(
@@ -72,6 +88,30 @@
     1.01 80%,
     1
   );
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -400px 0;
+  }
+}
+
+@keyframes float {
+  50% {
+    translate: 0 -7px;
+  }
+}
+
+@keyframes pop {
+  40% {
+    scale: 1.02;
+  }
+  75% {
+    scale: 0.995;
+  }
 }
 
 @layer base {

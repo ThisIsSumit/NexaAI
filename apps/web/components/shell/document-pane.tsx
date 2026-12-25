@@ -32,6 +32,9 @@ export function DocumentPane({ inert }: { inert: boolean }) {
             </section>
           ))}
         </article>
+        <p className="mt-6 text-center text-[13px] text-faint">
+          Sample text. The viewer for your own files is coming in a later phase.
+        </p>
       </div>
     </main>
   );

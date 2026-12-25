@@ -96,6 +96,30 @@ describe("forWorkspace", () => {
   });
 });
 
+describe("uploads", () => {
+  it("creates one upload folder, then reuses it", async () => {
+    const dave = await newWorkspace("dave@example.com");
+    const [first, second] = [await dave.getUploadFolder(), await dave.getUploadFolder()];
+    expect(second.id).toBe(first.id);
+    expect(await dave.listFolders()).toHaveLength(1);
+  });
+
+  it("claims a document for processing once, and only in its own workspace", async () => {
+    const erin = await newWorkspace("erin@example.com");
+    const frank = await newWorkspace("frank@example.com");
+    const { id: folderId } = await erin.getUploadFolder();
+    const { id } = await erin.createDocument({ ...file, folderId, storageKey: "e" });
+
+    await expect(frank.startIngest(id)).rejects.toThrow(NotFoundError);
+    await expect(frank.failDocument(id, "x")).rejects.toThrow(NotFoundError);
+    expect(await erin.startIngest(id)).toMatchObject({ status: "parsing" });
+    expect(await erin.startIngest(id)).toBeNull();
+
+    await erin.failDocument(id, "Broken");
+    expect(await erin.startIngest(id)).toMatchObject({ status: "parsing", error: null });
+  });
+});
+
 describe("chunks", () => {
   it("fills tsv from the text and stores vectors of the model's size", async () => {
     const carol = await newWorkspace("carol@example.com");

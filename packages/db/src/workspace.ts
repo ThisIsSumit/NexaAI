@@ -1,6 +1,8 @@
-import { and, asc, desc, eq, getTableColumns } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import type { Database } from "./client";
-import { chunks, conversations, documents, folders, messages } from "./schema";
+import { chunks, conversations, documents, folders, messages, workspaces } from "./schema";
+
+export const DEFAULT_FOLDER_NAME = "My documents";
 
 /** A row is missing, or belongs to another workspace. Callers cannot tell which. */
 export class NotFoundError extends Error {
@@ -51,6 +53,29 @@ export function forWorkspace(db: Database, workspaceId: string) {
       return folder!;
     },
 
+    /** Where uploads go when no folder is chosen: the oldest folder, created if there is none. */
+    getUploadFolder: () =>
+      db.transaction(async (tx) => {
+        // The lock stops files dropped together from each creating a folder.
+        await tx
+          .select({ id: workspaces.id })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId))
+          .for("update");
+        const [existing] = await tx
+          .select()
+          .from(folders)
+          .where(inWorkspace)
+          .orderBy(asc(folders.createdAt), asc(folders.id))
+          .limit(1);
+        if (existing) return existing;
+        const [created] = await tx
+          .insert(folders)
+          .values({ workspaceId, name: DEFAULT_FOLDER_NAME })
+          .returning();
+        return created!;
+      }),
+
     listDocuments: () =>
       db
         .select(getTableColumns(documents))
@@ -72,6 +97,25 @@ export function forWorkspace(db: Database, workspaceId: string) {
         .values({ folderId, name, mime, sizeBytes, storageKey })
         .returning();
       return document!;
+    },
+
+    /** Claims a new or failed document for processing. Null means someone else already did. */
+    async startIngest(documentId: string) {
+      if (!(await getDocument(documentId))) throw new NotFoundError("Document");
+      const [claimed] = await db
+        .update(documents)
+        .set({ status: "parsing", error: null })
+        .where(and(eq(documents.id, documentId), inArray(documents.status, ["uploaded", "failed"])))
+        .returning();
+      return claimed ?? null;
+    },
+
+    async failDocument(documentId: string, error: string) {
+      if (!(await getDocument(documentId))) throw new NotFoundError("Document");
+      await db
+        .update(documents)
+        .set({ status: "failed", error })
+        .where(eq(documents.id, documentId));
     },
 
     listChunks: (documentId: string) => {

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AppShell } from "./app-shell";
+import { library } from "./sample-data";
 import { initials } from "./top-bar";
 
 describe("AppShell", () => {
@@ -8,11 +9,13 @@ describe("AppShell", () => {
     <AppShell
       user={{ name: "Demo User", email: "demo@example.com" }}
       signOut={() => Promise.resolve()}
+      library={library}
+      current={{ id: "d1", name: "Lease_Agreement.pdf", folder: "Lease & housing" }}
     />,
   );
 
-  it("gives every button a label or visible text", () => {
-    const buttons = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/gs)];
+  it("gives every button and link a label or visible text", () => {
+    const buttons = [...html.matchAll(/<(?:button|a) ([^>]*)>(.*?)<\/(?:button|a)>/gs)];
     expect(buttons.length).toBeGreaterThan(10);
     for (const [markup, attributes = "", content = ""] of buttons) {
       const label = /aria-label="[^"]+"/.test(attributes);

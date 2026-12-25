@@ -150,6 +150,7 @@ export const chunks = pgTable(
     /** Null for formats without pages, such as TXT and MD. */
     page: integer("page"),
     text: text("text").notNull(),
+    /** Offsets into the text of `page`, or into the whole text when there are no pages. */
     charStart: integer("char_start").notNull(),
     charEnd: integer("char_end").notNull(),
     bbox: jsonb("bbox").$type<ChunkBbox>(),
