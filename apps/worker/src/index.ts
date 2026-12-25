@@ -11,9 +11,10 @@ import {
 import { Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { connection, loadIngestConfig, redisUrl } from "./config";
-import { embedTexts } from "./ingest/embed";
-import { GENERIC_ERROR, IngestError } from "./ingest/errors";
+import { embedDocuments } from "./ingest/embed";
+import { messageFor, IngestError } from "./ingest/errors";
 import { ingestDocument, markFailed, type IngestDeps } from "./ingest/ingest";
+import { RateLimiter } from "./ingest/rate-limit";
 import { processSystemJob } from "./processor";
 
 const config = loadIngestConfig();
@@ -21,8 +22,12 @@ const { db, pool } = createDb(config.databaseUrl);
 const s3 = new S3Client(s3ClientConfig(config.storage));
 const publisher = new Redis(redisUrl);
 publisher.on("error", (error: Error) => console.error("Redis error:", error.message || error));
-if (!config.embedding.LLM_API_KEY)
-  console.warn("LLM_API_KEY is not set, so documents will fail at the embedding step.");
+const limiter = new RateLimiter(
+  config.embedding.EMBEDDING_REQUESTS_PER_MINUTE,
+  config.embedding.EMBEDDING_TOKENS_PER_MINUTE,
+);
+if (!config.embedding.EMBEDDING_API_KEY)
+  console.warn("EMBEDDING_API_KEY is not set, so documents will fail at the embedding step.");
 
 const deps: IngestDeps = {
   db,
@@ -36,10 +41,11 @@ const deps: IngestDeps = {
     return object.Body.transformToByteArray();
   },
   embed: (texts) =>
-    embedTexts(texts, {
+    embedDocuments(texts, {
       url: config.embedding.EMBEDDING_API_URL,
-      apiKey: config.embedding.LLM_API_KEY,
+      apiKey: config.embedding.EMBEDDING_API_KEY,
       model: config.embedding.EMBEDDING_MODEL,
+      limiter,
     }),
   publish: (documentId, event) =>
     publisher.publish(documentChannel(documentId), JSON.stringify(event)),
@@ -58,7 +64,9 @@ const ingestWorker = new Worker(INGEST_QUEUE, (job) => ingestDocument(job.data, 
 for (const worker of [systemWorker, ingestWorker]) {
   worker.on("ready", () => console.log(`Worker listening on ${worker.name}`));
   worker.on("completed", (job) => console.log(`Job ${job.id} (${job.name}) completed`));
-  worker.on("failed", (job, error) => console.error(`Job ${job?.id} failed:`, error.message));
+  worker.on("failed", (job, error) =>
+    console.error(`Job ${job?.id} failed:`, error.message, error.cause ?? ""),
+  );
   worker.on("error", (error) => console.error("Worker error:", error.message || error));
 }
 
@@ -68,8 +76,7 @@ ingestWorker.on("failed", (job, error) => {
     // False while BullMQ still has attempts left.
     if (!job || !(await job.isFailed())) return;
     const { documentId } = ingestJobSchema.parse(job.data);
-    const message = error instanceof IngestError ? error.message : GENERIC_ERROR;
-    await markFailed(deps, documentId, message);
+    await markFailed(deps, documentId, messageFor(error));
   })().catch((cause: unknown) => console.error("Could not mark the document as failed:", cause));
 });
 

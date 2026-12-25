@@ -50,7 +50,15 @@ To enable Google, create an OAuth client at https://console.cloud.google.com/api
 
 Uploads are at http://localhost:3000/app/upload. Files must be PDF, DOCX, TXT or MD, up to 50 MB and 500 pages. Scanned PDFs are not supported yet, because they contain no text.
 
-Set `LLM_API_KEY` in `.env` to an OpenAI key and restart the worker. Without it, documents stop at the embedding step with an error. Processing a document sends its text to OpenAI.
+Embeddings come from MongoDB's Voyage AI, which includes 200 million free tokens. To set it up:
+
+1. Sign in at https://cloud.mongodb.com, open your organization, and choose Model API Keys under Services.
+2. Create a key and leave the cloud provider and geography on "any".
+3. Set `EMBEDDING_API_KEY` in `.env` and restart the worker.
+
+Without a payment method, the service allows 3 requests and 10,000 tokens a minute, so the worker paces itself and a 30-page document takes a few minutes. Adding a payment method raises the limits and keeps the free tokens. Then set `EMBEDDING_REQUESTS_PER_MINUTE=2000` and `EMBEDDING_TOKENS_PER_MINUTE=8000000`.
+
+Processing a document sends its text to MongoDB, which can use it to improve its models. You can manage that in your MongoDB organization settings.
 
 1. `POST /api/documents` creates the document and returns a presigned URL. The browser sends the file straight to storage.
 2. `POST /api/documents/[id]/complete` checks that the file arrived, then queues an `ingest` job. Retry uses the same route.
@@ -58,6 +66,18 @@ Set `LLM_API_KEY` in `.env` to an OpenAI key and restart the worker. Without it,
 4. `GET /api/documents/[id]/events` streams those statuses to the browser.
 
 In production, the storage bucket needs a CORS rule that allows `PUT` with a `Content-Type` header from the app's address. MinIO allows this by default.
+
+## Search
+
+`search(workspaceId, question, { documentIds, k })` in `apps/web/lib/retrieval` finds the passages an answer may use. It takes the 30 closest chunks by meaning and the 30 best by keyword, and merges them with Reciprocal Rank Fusion. Question embeddings are cached in Redis for 24 hours.
+
+To see what it finds, run `pnpm dev`, sign in, and open:
+
+```
+http://localhost:3000/api/debug/search?q=how much notice must the tenant give
+```
+
+Add `&k=20` for more results, or `&documentId=...` to search one document. The route answers 404 outside development.
 
 ## Access rules
 

@@ -6,7 +6,11 @@
     "allowJs": true,
     "incremental": true,
     "plugins": [{ "name": "next" }],
-    "paths": { "@/components/*": ["./components/*"], "@/*": ["./src/*"] }
+    "paths": {
+      "@/components/*": ["./components/*"],
+      "@/lib/retrieval": ["./lib/retrieval/index.ts"],
+      "@/*": ["./src/*"]
+    }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
   "exclude": ["node_modules"]

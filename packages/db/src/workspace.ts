@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, getTableColumns, inArray } from "drizzle-orm";
+import {
+  and,
+  asc,
+  cosineDistance,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  sql,
+} from "drizzle-orm";
 import type { Database } from "./client";
 import { chunks, conversations, documents, folders, messages, workspaces } from "./schema";
 
@@ -20,6 +30,23 @@ type NewMessage = Pick<
   typeof messages.$inferInsert,
   "conversationId" | "role" | "content" | "citations"
 >;
+
+interface SearchScope {
+  /** Leave out to search the whole workspace. An empty list finds nothing. */
+  documentIds?: string[];
+  limit: number;
+}
+
+const foundChunkColumns = {
+  id: chunks.id,
+  documentId: chunks.documentId,
+  documentName: documents.name,
+  page: chunks.page,
+  text: chunks.text,
+  charStart: chunks.charStart,
+  charEnd: chunks.charEnd,
+  bbox: chunks.bbox,
+};
 
 /**
  * The only way for the web app to read or write workspace data. Every query here filters by
@@ -129,6 +156,52 @@ export function forWorkspace(db: Database, workspaceId: string) {
         .orderBy(asc(chunks.ordinal));
     },
 
+    /** The chunks closest in meaning, best first. */
+    searchByVector: (embedding: number[], { documentIds, limit }: SearchScope) =>
+      db.transaction(async (tx) => {
+        // The index covers every workspace and filters afterwards. This keeps it looking until
+        // enough chunks pass the filter, instead of stopping at the nearest 40 overall. It is the
+        // default from pgvector 1.0, but off in the older versions some hosts run.
+        await tx.execute(sql`set local hnsw.iterative_scan = strict_order`);
+        return tx
+          .select(foundChunkColumns)
+          .from(chunks)
+          .innerJoin(documents, eq(documents.id, chunks.documentId))
+          .innerJoin(folders, eq(folders.id, documents.folderId))
+          .where(
+            and(
+              inWorkspace,
+              isNotNull(chunks.embedding),
+              documentIds && inArray(chunks.documentId, documentIds),
+            ),
+          )
+          .orderBy(cosineDistance(chunks.embedding, embedding))
+          .limit(limit);
+      }),
+
+    /** The chunks that contain the words of the question, best first. */
+    searchByKeyword(question: string, { documentIds, limit }: SearchScope) {
+      const query = sql`websearch_to_tsquery('english', ${question})`;
+      return db
+        .select(foundChunkColumns)
+        .from(chunks)
+        .innerJoin(documents, eq(documents.id, chunks.documentId))
+        .innerJoin(folders, eq(folders.id, documents.folderId))
+        .where(
+          and(
+            inWorkspace,
+            sql`${chunks.tsv} @@ ${query}`,
+            documentIds && inArray(chunks.documentId, documentIds),
+          ),
+        )
+        .orderBy(
+          desc(sql`ts_rank(${chunks.tsv}, ${query})`),
+          asc(chunks.documentId),
+          asc(chunks.ordinal),
+        )
+        .limit(limit);
+    },
+
     listConversations: () =>
       db
         .select()
@@ -172,3 +245,4 @@ export function forWorkspace(db: Database, workspaceId: string) {
 }
 
 export type WorkspaceData = ReturnType<typeof forWorkspace>;
+export type FoundChunk = Awaited<ReturnType<WorkspaceData["searchByKeyword"]>>[number];

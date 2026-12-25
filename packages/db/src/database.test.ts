@@ -1,35 +1,22 @@
-import { fileURLToPath } from "node:url";
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
 import { EMBEDDING_DIMENSIONS } from "@nexa/shared";
 import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Database } from "./client";
 import { chunks, users, workspaces } from "./schema";
-import { createAuthAdapter, createUserWithWorkspace, getDefaultWorkspace } from "./users";
-import { forWorkspace, NotFoundError } from "./workspace";
+import { createTestDatabase } from "./testing";
+import { createAuthAdapter, createUserWithWorkspace } from "./users";
+import { NotFoundError } from "./workspace";
 
-// Runs the real migrations on an in-memory Postgres, so no services are needed.
-const client = new PGlite({ extensions: { vector } });
-let db: Database;
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let db: (typeof database)["db"];
 
 beforeAll(async () => {
-  const pglite = drizzle(client);
-  await migrate(pglite, {
-    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
-  });
-  db = pglite;
+  database = await createTestDatabase();
+  db = database.db;
 }, 60_000);
 
-afterAll(() => client.close());
+afterAll(() => database.client.close());
 
-async function newWorkspace(email: string) {
-  const user = await createUserWithWorkspace(db, { email });
-  const workspace = await getDefaultWorkspace(db, user.id);
-  return forWorkspace(db, workspace!.id);
-}
+const newWorkspace = async (email: string) => (await database.createWorkspace(email)).data;
 
 const file = { name: "Lease.pdf", mime: "application/pdf", sizeBytes: 10 };
 
@@ -53,6 +40,7 @@ describe("forWorkspace", () => {
     const alice = await newWorkspace("alice@example.com");
     const bob = await newWorkspace("bob@example.com");
 
+    const embedding = new Array<number>(EMBEDDING_DIMENSIONS).fill(0.1);
     const folder = await alice.createFolder("Lease");
     const document = await alice.createDocument({ ...file, folderId: folder.id, storageKey: "a" });
     await db.insert(chunks).values({
@@ -62,15 +50,20 @@ describe("forWorkspace", () => {
       charStart: 0,
       charEnd: 25,
       tokenCount: 4,
+      embedding,
     });
     const conversation = await alice.createConversation({ title: "Q", documentId: document.id });
     await alice.createMessage({ conversationId: conversation.id, role: "user", content: "Hi" });
+
+    const inDocument = { documentIds: [document.id], limit: 5 };
 
     // Alice sees everything she created.
     expect(await alice.listFolders()).toHaveLength(1);
     expect(await alice.listDocuments()).toHaveLength(1);
     expect(await alice.getDocument(document.id)).toMatchObject({ status: "uploaded" });
     expect(await alice.listChunks(document.id)).toHaveLength(1);
+    expect(await alice.searchByVector(embedding, inDocument)).toHaveLength(1);
+    expect(await alice.searchByKeyword("written notice", inDocument)).toHaveLength(1);
     expect(await alice.listConversations()).toHaveLength(1);
     expect(await alice.listMessages(conversation.id)).toHaveLength(1);
 
@@ -79,6 +72,10 @@ describe("forWorkspace", () => {
     expect(await bob.listDocuments()).toEqual([]);
     expect(await bob.getDocument(document.id)).toBeNull();
     expect(await bob.listChunks(document.id)).toEqual([]);
+    for (const scope of [{ limit: 5 }, inDocument]) {
+      expect(await bob.searchByVector(embedding, scope)).toEqual([]);
+      expect(await bob.searchByKeyword("written notice", scope)).toEqual([]);
+    }
     expect(await bob.listConversations()).toEqual([]);
     expect(await bob.getConversation(conversation.id)).toBeNull();
     expect(await bob.listMessages(conversation.id)).toEqual([]);
@@ -146,7 +143,7 @@ describe("chunks", () => {
   });
 
   it("has the requested indexes", async () => {
-    const { rows } = await client.query<{ indexdef: string }>(
+    const { rows } = await database.client.query<{ indexdef: string }>(
       "select indexdef from pg_indexes where tablename = 'chunks'",
     );
     const definitions = rows.map((row) => row.indexdef).join("\n");

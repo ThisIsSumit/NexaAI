@@ -1,32 +1,18 @@
-import { fileURLToPath } from "node:url";
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
-import {
-  createUserWithWorkspace,
-  forWorkspace,
-  getDefaultWorkspace,
-  type Database,
-} from "@nexa/db";
+import type { forWorkspace } from "@nexa/db";
+import { createTestDatabase } from "@nexa/db/testing";
 import { EMBEDDING_DIMENSIONS, type DocumentEvent } from "@nexa/shared";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ingestDocument, type IngestDeps } from "./ingest";
 
-const client = new PGlite({ extensions: { vector } });
-let db: Database;
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let data: ReturnType<typeof forWorkspace>;
 
 beforeAll(async () => {
-  const pglite = drizzle(client);
-  const migrations = new URL("../../../../packages/db/migrations", import.meta.url);
-  await migrate(pglite, { migrationsFolder: fileURLToPath(migrations) });
-  db = pglite;
-  const user = await createUserWithWorkspace(db, { email: "worker@example.com" });
-  data = forWorkspace(db, (await getDefaultWorkspace(db, user.id))!.id);
+  database = await createTestDatabase();
+  ({ data } = await database.createWorkspace("worker@example.com"));
 }, 60_000);
 
-afterAll(() => client.close());
+afterAll(() => database.client.close());
 
 it("walks through every status, and replaces old chunks when run again", async () => {
   const folder = await data.getUploadFolder();
@@ -41,7 +27,7 @@ it("walks through every status, and replaces old chunks when run again", async (
   let text = "One sentence here. ".repeat(400);
   const events: DocumentEvent[] = [];
   const deps: IngestDeps = {
-    db,
+    db: database.db,
     download: () => Promise.resolve(new TextEncoder().encode(text)),
     embed: (texts) =>
       Promise.resolve(texts.map(() => new Array<number>(EMBEDDING_DIMENSIONS).fill(0.5))),
