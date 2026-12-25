@@ -11,6 +11,23 @@
   --muted: #b7bed6;
   --accent: #7c5cff; /* AI moments only, plus the places the designs use it */
   --ready: #3dd68c;
+
+  /* Sampled from the workspace design, which uses more shades than the core tokens. */
+  --canvas: #0e1430;
+  --divider: #1c2448;
+  --selected: #1a2244;
+  --bubble: #1e2750;
+  --raised: #2c3768;
+  --cite: #3a4475;
+  --faint: #8c95b4;
+  --accent-soft: #a996ff;
+  --accent-pale: #c9beff;
+  --busy: #f0b35a;
+  --failed: #ff7a85;
+  --paper: #f4f5fa;
+  --ink: #141a33;
+  --ink-soft: #2a3050;
+  --highlight: #d0c7fc;
 }
 
 @theme inline {
@@ -22,15 +39,49 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-ready: var(--ready);
+  --color-canvas: var(--canvas);
+  --color-divider: var(--divider);
+  --color-selected: var(--selected);
+  --color-bubble: var(--bubble);
+  --color-raised: var(--raised);
+  --color-cite: var(--cite);
+  --color-faint: var(--faint);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-pale: var(--accent-pale);
+  --color-busy: var(--busy);
+  --color-failed: var(--failed);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-highlight: var(--highlight);
 
   --font-heading: var(--font-inter-tight), sans-serif;
   --font-sans: var(--font-inter), sans-serif;
   --font-mono: var(--font-jetbrains-mono), monospace;
+
+  /* A lightly damped spring: overshoots by about 3%, then settles. */
+  --ease-spring: linear(
+    0,
+    0.07 6%,
+    0.25 13%,
+    0.67 27%,
+    0.9 37%,
+    1.01 47%,
+    1.034 56%,
+    1.028 66%,
+    1.01 80%,
+    1
+  );
 }
 
 @layer base {
   body {
     @apply bg-background font-sans text-text antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
   }
 
   h1,
