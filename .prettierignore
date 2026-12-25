@@ -1,0 +1,7 @@
+.next
+dist
+coverage
+pnpm-lock.yaml
+packages/db/migrations
+next-env.d.ts
+design

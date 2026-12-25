@@ -1,0 +1,34 @@
+{
+  "name": "@nexa/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "cross-env NODE_ENV=production next build",
+    "start": "cross-env NODE_ENV=production next start",
+    "typecheck": "next typegen && tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nexa/db": "workspace:*",
+    "@nexa/shared": "workspace:*",
+    "ioredis": "^5.0.0",
+    "next": "^15.5.31",
+    "next-auth": "5.0.0-beta.32",
+    "nodemailer": "^8.0.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "cross-env": "^10.1.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
