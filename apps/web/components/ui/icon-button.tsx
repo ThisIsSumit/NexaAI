@@ -23,7 +23,7 @@ export function IconButton({
       <button
         type={type}
         aria-label={label}
-        className={cx(buttonStyles(variant), "size-8 rounded-lg", className)}
+        className={cx(buttonStyles(variant), "size-8 rounded-lg max-md:size-11", className)}
         {...props}
       >
         {icon}

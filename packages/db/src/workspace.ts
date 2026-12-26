@@ -146,14 +146,21 @@ export function forWorkspace(db: Database, workspaceId: string) {
         .where(eq(documents.id, documentId));
     },
 
-    listChunks: (documentId: string) => {
+    /** All chunks of a document, or only those of one page. */
+    listChunks: (documentId: string, page?: number) => {
       const { embedding: _embedding, tsv: _tsv, ...columns } = getTableColumns(chunks);
       return db
         .select(columns)
         .from(chunks)
         .innerJoin(documents, eq(documents.id, chunks.documentId))
         .innerJoin(folders, eq(folders.id, documents.folderId))
-        .where(and(inWorkspace, eq(chunks.documentId, documentId)))
+        .where(
+          and(
+            inWorkspace,
+            eq(chunks.documentId, documentId),
+            page === undefined ? undefined : eq(chunks.page, page),
+          ),
+        )
         .orderBy(asc(chunks.ordinal));
     },
 

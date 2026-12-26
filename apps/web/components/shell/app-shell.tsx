@@ -1,12 +1,18 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConversationProps } from "../chat/conversation";
+import { isPhone, usePhone } from "../ui/use-phone";
 import type { Passage } from "../viewer/passage";
+import { SourceSheet } from "../viewer/source-sheet";
 import { ChatPane } from "./chat-pane";
 import { DocumentPane } from "./document-pane";
-import { Sidebar, type LibraryFolder } from "./sidebar";
-import { TopBar, type CurrentDocument, type ShellUser } from "./top-bar";
+import type { ShellUser } from "./account-menu";
+import { PhoneHeader } from "./phone-header";
+import { Sidebar } from "./sidebar";
+import { TopBar, type CurrentDocument } from "./top-bar";
+import type { LibraryFolder } from "./use-live-library";
 
 interface AppShellProps {
   user: ShellUser;
@@ -18,6 +24,9 @@ interface AppShellProps {
   chat: Pick<ConversationProps, "conversationId" | "messages">;
 }
 
+/** On phones, this in the address shows the document instead of the chat. */
+const FULL_PAGE = "document";
+
 export function AppShell({ user, signOut, library, current, text, chat }: AppShellProps) {
   // Only matters from 768 to 1023 px, where the chat slides over the document.
   const [chatOpen, setChatOpen] = useState(false);
@@ -25,6 +34,23 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
   const closeButton = useRef<HTMLButtonElement>(null);
 
   const [passage, setPassage] = useState<Passage | null>(null);
+
+  const phone = usePhone();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Part of the address, so the phone's own back gesture returns to the chat.
+  const fullPage = useSearchParams()?.get("view") === FULL_PAGE;
+  const cameFromChat = useRef(false);
+
+  function openFullPage() {
+    cameFromChat.current = true;
+    window.history.pushState(null, "", `?view=${FULL_PAGE}`);
+  }
+
+  function closeFullPage() {
+    if (cameFromChat.current) window.history.back();
+    else window.history.replaceState(null, "", window.location.pathname);
+    cameFromChat.current = false;
+  }
 
   useEffect(() => {
     // While the chat covers the document, Escape closes the chat instead.
@@ -61,6 +87,7 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
           onOpenChat={() => setChatOpen(true)}
           chatButtonRef={openButton}
         />
+        <PhoneHeader current={current} onBack={fullPage ? closeFullPage : undefined} />
       </div>
       <div className="flex min-h-0 flex-1">
         <Sidebar library={library} currentId={current.id} inert={chatOpen} />
@@ -71,6 +98,8 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
           text={text}
           passage={passage}
           inert={chatOpen}
+          phone={phone}
+          fullPage={fullPage}
         />
         {chatOpen && (
           <div
@@ -89,13 +118,24 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
               setPassage((old) => ({ id, citation, jump: (old?.jump ?? 0) + 1 }));
               // The slide-over would hide the passage.
               setChatOpen(false);
+              setSheetOpen(isPhone());
             },
           }}
+          fullPage={fullPage}
           open={chatOpen}
           onClose={closeChat}
           closeButtonRef={closeButton}
         />
       </div>
+      {phone && sheetOpen && passage && (
+        <SourceSheet
+          key={passage.jump}
+          documentName={current.name}
+          citation={passage.citation}
+          onClose={() => setSheetOpen(false)}
+          onOpenPage={openFullPage}
+        />
+      )}
     </div>
   );
 }

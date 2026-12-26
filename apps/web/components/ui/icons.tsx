@@ -68,6 +68,12 @@ export const PlusIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const ChevronLeftIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M10 3.5 5.5 8l4.5 4.5" />
+  </Icon>
+);
+
 export const CloseIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="m3.5 3.5 9 9M12.5 3.5l-9 9" />

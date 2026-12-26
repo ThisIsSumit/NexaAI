@@ -1,5 +1,6 @@
 "use client";
 
+import { documentTypes } from "@nexa/shared";
 import Link from "next/link";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Logo } from "../logo";
@@ -7,6 +8,9 @@ import { Button } from "../ui/button";
 import { cx } from "../ui/cx";
 import { UploadCard } from "./upload-card";
 import { useUploads, type UploadItem } from "./use-uploads";
+
+/** Phones choose files by type, and computers by the ending of the name. */
+const ACCEPT = [".pdf", ".docx", ".txt", ".md", ...Object.values(documentTypes)].join(",");
 
 function PageIllustration() {
   return (
@@ -51,13 +55,13 @@ export function UploadScreen({ initial }: { initial: UploadItem[] }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-[61px] shrink-0 items-center gap-6 border-b border-divider px-[18px]">
-        <Link href="/app" aria-label="Nexa home">
+        <Link href="/app" aria-label="Nexa home" className="flex min-h-11 items-center">
           <Logo />
         </Link>
         <p className="text-[14px] tracking-[0.01em] text-faint">New workspace</p>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center px-5 py-10">
+      <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center px-5 py-10 max-md:px-4 max-md:py-6">
         <section
           aria-label="Upload documents"
           onDragEnter={() => setDragging(true)}
@@ -65,12 +69,15 @@ export function UploadScreen({ initial }: { initial: UploadItem[] }) {
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           className={cx(
-            "rounded-[22px] border-2 border-dashed px-6 py-[54px] text-center transition-colors duration-150",
+            "rounded-[22px] border-2 border-dashed px-6 py-[54px] text-center transition-colors duration-150 max-md:px-4 max-md:py-9",
             dragging ? "border-accent bg-accent/5" : "border-raised",
           )}
         >
           <PageIllustration />
-          <h1 className="mt-7 text-[30px]/9 font-bold tracking-[-0.02em]">Drop a PDF to begin</h1>
+          <h1 className="mt-7 text-[30px]/9 font-bold tracking-[-0.02em]">
+            <span className="max-md:hidden">Drop a PDF to begin</span>
+            <span className="md:hidden">Add a PDF to begin</span>
+          </h1>
           <p className="mx-auto mt-2.5 max-w-[540px] text-[16px]/[25.6px] tracking-[0.01em] text-muted">
             Contracts, papers, notes. Up to 50 MB each. Nexa reads them in the background.
           </p>
@@ -82,7 +89,7 @@ export function UploadScreen({ initial }: { initial: UploadItem[] }) {
             type="file"
             multiple
             hidden
-            accept=".pdf,.docx,.txt,.md"
+            accept={ACCEPT}
             onChange={(event) => {
               add(event.target.files ?? []);
               // Lets the same file be picked again.

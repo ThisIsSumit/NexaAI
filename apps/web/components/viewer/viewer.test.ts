@@ -1,7 +1,8 @@
+import { joinChunks } from "@nexa/shared";
 import { describe, expect, it } from "vitest";
 import { keepPlace, layOut, pageAt, PAGE_GAP, visiblePages, type PageSize } from "./layout";
 import { strokeStyle } from "./passage";
-import { joinChunks, overlap, toBlocks } from "./text-blocks";
+import { overlap, toBlocks } from "./text-blocks";
 
 const a4 = { width: 100, height: 140 };
 

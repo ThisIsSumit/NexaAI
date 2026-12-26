@@ -19,7 +19,7 @@ export function buttonStyles(variant: ButtonVariant) {
 }
 
 const sizes = {
-  sm: "h-8 gap-2 rounded-lg px-2.5 text-[13px]",
+  sm: "h-8 max-md:h-11 max-md:px-3.5 gap-2 rounded-lg px-2.5 text-[13px]",
   md: "h-11 gap-2 rounded-xl px-5 text-[15px] font-semibold",
 };
 

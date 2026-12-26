@@ -102,6 +102,20 @@ Clicking a citation scrolls the document to the passage and marks it. Escape cle
 - DOCX, TXT and MD files show the text that was read from them, rebuilt from the chunks.
 - `pnpm dev` and `pnpm build` copy the files pdf.js needs to `apps/web/public/pdfjs`, which git ignores.
 
+## Phones
+
+Below 768 px the app shows one screen at a time: the library, the chat, and the document at the cited page. A citation opens a sheet with the passage and the sentences around it, which come from `GET /api/documents/[id]/context`. The document itself only loads when it is opened.
+
+To try it on an Android phone, turn on USB debugging, connect the phone, and run:
+
+```bash
+adb reverse tcp:3000 tcp:3000   # the app
+adb reverse tcp:9000 tcp:9000   # uploads
+adb reverse tcp:8025 tcp:8025   # sign-in emails
+```
+
+With `pnpm dev` running, open http://localhost:3000/app in Chrome on the phone.
+
 ## Landing page
 
 The public page at `/` lives in `apps/web/components/landing`. It is static, and complete without JavaScript. GSAP, Lenis and Framer Motion load after the page itself: when it is idle on computers, and at the first touch on phones. All scroll effects are in `effects.ts`. Under reduced motion there is no smooth scroll, drift, tilt or pinning, and sections only fade in.

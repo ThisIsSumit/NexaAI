@@ -53,7 +53,7 @@ export function AnswerText({ text, caret, renderMarker }: AnswerTextProps) {
   let markers = 0;
   const nextMarker = () => renderMarker(markers++);
   return (
-    <div className="mt-0.5 space-y-3 text-[15px]/[25.5px] tracking-[0.01em] wrap-anywhere">
+    <div className="mt-0.5 space-y-3 text-[15px]/[25.5px] tracking-[0.01em] wrap-anywhere max-md:text-[15.5px]/[27.25px] max-md:tracking-[0.005em]">
       {blocks.map(({ type, lines }, index) => {
         const end = caret && index === blocks.length - 1 && (
           <span

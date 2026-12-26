@@ -1,6 +1,5 @@
 "use client";
 
-import { isFinished, type DocumentStatus } from "@nexa/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { cx } from "../ui/cx";
@@ -8,16 +7,7 @@ import { IconButton } from "../ui/icon-button";
 import { FileIcon, PlusIcon, SidebarIcon } from "../ui/icons";
 import { pillStatus, StatusPill } from "../ui/status-pill";
 import { Tooltip } from "../ui/tooltip";
-import { useDocumentEvents } from "../upload/use-document-events";
-
-export interface LibraryFolder {
-  id: string;
-  name: string;
-  documents: { id: string; name: string; status: DocumentStatus }[];
-}
-
-/** Leaves connections free for the viewer and the chat. Browsers allow six per site. */
-const MAX_STREAMS = 2;
+import { useLiveLibrary, type LibraryFolder } from "./use-live-library";
 
 interface SidebarProps {
   library: LibraryFolder[];
@@ -27,15 +17,7 @@ interface SidebarProps {
 
 export function Sidebar({ library, currentId, inert }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
-  const [live, setLive] = useState<Record<string, DocumentStatus>>({});
-  const statusOf = ({ id, status }: LibraryFolder["documents"][number]) => live[id] ?? status;
-  const processing = library
-    .flatMap(({ documents }) => documents)
-    .filter((document) => !isFinished(statusOf(document)));
-  useDocumentEvents(
-    processing.slice(0, MAX_STREAMS).map(({ id }) => id),
-    (id, { status }) => setLive((old) => ({ ...old, [id]: status })),
-  );
+  const folders = useLiveLibrary(library);
 
   // Text stays in the page when collapsed, so screen readers still get every file name.
   const fade = cx("transition-opacity duration-150", collapsed && "opacity-0");
@@ -64,7 +46,7 @@ export function Sidebar({ library, currentId, inert }: SidebarProps) {
       </div>
 
       <nav aria-label="Documents" className="px-2.5 whitespace-nowrap">
-        {library.map((folder) => (
+        {folders.map((folder) => (
           <section key={folder.id} className="not-first:pt-0.5">
             <h3
               className={cx("mt-[11px] px-2 pb-0.5 font-sans text-[12px]/[18px] text-faint", fade)}
@@ -74,7 +56,7 @@ export function Sidebar({ library, currentId, inert }: SidebarProps) {
             <ul>
               {folder.documents.map((document) => {
                 const current = document.id === currentId;
-                const status = pillStatus[statusOf(document)];
+                const status = pillStatus[document.status];
                 return (
                   <li key={document.id}>
                     <Tooltip text={document.name} disabled={!collapsed} className="w-full">

@@ -1,4 +1,4 @@
-import type { LibraryFolder } from "@/components/shell/sidebar";
+import type { LibraryFolder } from "@/components/shell/use-live-library";
 import type { UploadItem } from "@/components/upload/use-uploads";
 import type { WorkspaceData } from "@nexa/db";
 
@@ -30,6 +30,6 @@ export async function loadLibrary(data: WorkspaceData): Promise<LibraryFolder[]>
     name: folder.name,
     documents: documents
       .filter(({ folderId, status }) => folderId === folder.id && status !== "uploaded")
-      .map(({ id, name, status }) => ({ id, name, status })),
+      .map(({ id, name, status, pageCount }) => ({ id, name, status, pageCount })),
   }));
 }

@@ -1,15 +1,9 @@
-import { documentIdSchema, documentTypes } from "@nexa/shared";
+import { documentIdSchema, documentTypes, joinChunks } from "@nexa/shared";
 import { notFound, redirect } from "next/navigation";
-import { signOut } from "@/auth";
 import { AppShell } from "@/components/shell/app-shell";
-import { joinChunks } from "@/components/viewer/text-blocks";
 import { loadLibrary } from "@/lib/documents";
-import { getWorkspaceContext } from "@/lib/workspace";
-
-async function signOutAction() {
-  "use server";
-  await signOut({ redirectTo: "/signin" });
-}
+import { signOutAction } from "@/lib/sign-out";
+import { getWorkspaceContext, shellUser } from "@/lib/workspace";
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const context = await getWorkspaceContext();
@@ -31,10 +25,9 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const conversation = await context.data.getLatestConversation(document.id);
   const messages = conversation ? await context.data.listMessages(conversation.id) : [];
 
-  const email = context.user.email ?? "";
   return (
     <AppShell
-      user={{ name: context.user.name || email, email }}
+      user={shellUser(context.user)}
       signOut={signOutAction}
       library={library}
       text={text}
@@ -47,7 +40,12 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           citations,
         })),
       }}
-      current={{ id: document.id, name: document.name, folder: folder.name }}
+      current={{
+        id: document.id,
+        name: document.name,
+        folder: folder.name,
+        pageCount: document.pageCount,
+      }}
     />
   );
 }

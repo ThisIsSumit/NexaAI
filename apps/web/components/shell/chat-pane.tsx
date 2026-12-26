@@ -9,12 +9,14 @@ import { CloseIcon } from "../ui/icons";
 interface ChatPaneProps {
   conversation: ConversationProps;
   open: boolean;
+  /** On phones, the document takes the place of the chat. */
+  fullPage: boolean;
   onClose: () => void;
   closeButtonRef: Ref<HTMLButtonElement>;
 }
 
 /** Docked at 1024 px and up, a slide-over from 768 px, and the whole view on phones. */
-export function ChatPane({ conversation, open, onClose, closeButtonRef }: ChatPaneProps) {
+export function ChatPane({ conversation, open, fullPage, onClose, closeButtonRef }: ChatPaneProps) {
   return (
     <aside
       id="chat"
@@ -23,6 +25,7 @@ export function ChatPane({ conversation, open, onClose, closeButtonRef }: ChatPa
       className={cx(
         "flex w-full flex-col bg-background lg:w-[clamp(400px,27.78vw,440px)] lg:shrink-0 lg:border-l lg:border-divider",
         "md:max-lg:fixed md:max-lg:inset-y-0 md:max-lg:right-0 md:max-lg:z-20 md:max-lg:w-[420px] md:max-lg:border-l md:max-lg:border-border",
+        fullPage && "max-md:hidden",
         "md:max-lg:duration-[250ms] md:max-lg:ease-out",
         // Visible at once when opening, so it can take focus. Hidden only after sliding out.
         open

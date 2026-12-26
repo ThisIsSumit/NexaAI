@@ -36,6 +36,8 @@
   --tile: #20204d;
   --paper-mid: #dce0ee;
   --paper-back: #aaaec0;
+  --ink-muted: #4a5275;
+  --accent-deep: #5b4bd6;
 }
 
 @theme inline {
@@ -66,6 +68,8 @@
   --color-tile: var(--tile);
   --color-paper-mid: var(--paper-mid);
   --color-paper-back: var(--paper-back);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent-deep: var(--accent-deep);
 
   --font-heading: var(--font-inter-tight), sans-serif;
   --font-sans: var(--font-inter), sans-serif;
@@ -89,6 +93,7 @@
   --animate-stroke: stroke 900ms ease-out backwards;
   --animate-glow: glow 3.2s ease-in-out infinite;
   --animate-orbit: spin 20s linear infinite;
+  --animate-fade: fade 200ms ease-out;
   --animate-caret: caret 1s step-end infinite;
   --animate-thinking: thinking 1s ease-in-out infinite;
 
@@ -183,6 +188,12 @@
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
 

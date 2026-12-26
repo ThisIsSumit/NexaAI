@@ -209,7 +209,7 @@ export default function PdfView({ url, passage, onPage }: PdfViewProps) {
         if (highlight && event.target === strokes[strokes.length - 1])
           setStrokeDone(highlight.jump);
       }}
-      className="min-h-0 flex-1 overflow-y-auto px-7 pb-7 outline-offset-[-2px]"
+      className="min-h-0 flex-1 overflow-y-auto px-7 pb-7 outline-offset-[-2px] max-md:px-3"
     >
       <Suspense fallback={<PageSkeleton />}>
         <Document

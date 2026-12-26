@@ -57,7 +57,7 @@ export function Conversation({
         onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
           following.current = scrollHeight - scrollTop - clientHeight < NEAR_END;
         }}
-        className="min-h-0 flex-1 overflow-y-auto p-5"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 max-md:px-[18px]"
       >
         <div ref={content} role="log" aria-label="Conversation" className="space-y-7">
           {turns.length === 0 && (
@@ -72,7 +72,7 @@ export function Conversation({
           )}
           {turns.map((turn, index) => (
             <section key={turn.key} aria-label={`Question ${index + 1}`}>
-              <p className="ml-auto w-fit max-w-[331px] rounded-[14px] rounded-br-[4px] bg-bubble px-[15px] py-2.5 text-[14px]/[21.7px] tracking-[0.01em] wrap-anywhere whitespace-pre-wrap">
+              <p className="ml-auto w-fit max-w-[331px] rounded-[14px] rounded-br-[4px] bg-bubble px-[15px] py-2.5 text-[14px]/[21.7px] tracking-[0.01em] wrap-anywhere whitespace-pre-wrap max-md:max-w-[299px] max-md:text-[15px]/[22.5px]">
                 {turn.question}
               </p>
               <Answer

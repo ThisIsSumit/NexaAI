@@ -63,7 +63,7 @@ export function UploadCard({ item, onRetry, onDismiss }: UploadCardProps) {
   return (
     <li
       className={cx(
-        "rounded-[18px] border bg-surface-alt px-[22px] pt-5 pb-[19px]",
+        "rounded-[18px] border bg-surface-alt px-[22px] pt-5 pb-[19px] max-md:px-4",
         failed ? "border-failed/40" : "border-border",
         status === "ready" && "animate-pop",
       )}
@@ -88,7 +88,10 @@ export function UploadCard({ item, onRetry, onDismiss }: UploadCardProps) {
           <Link
             href={`/app/documents/${item.id}`}
             aria-label={`Open ${name}`}
-            className={cx(buttonStyles("outline"), "h-8 rounded-lg px-3 text-[13px]")}
+            className={cx(
+              buttonStyles("outline"),
+              "h-8 rounded-lg px-3 text-[13px] max-md:h-11 max-md:px-4",
+            )}
           >
             Open
           </Link>

@@ -16,3 +16,9 @@ export const getWorkspaceContext = cache(async () => {
   if (!workspace) throw new Error("Signed-in user has no workspace");
   return { user, workspace, data: forWorkspace(db, workspace.id) };
 });
+
+/** The account as the header shows it. */
+export const shellUser = ({ name, email }: { name?: string | null; email?: string | null }) => ({
+  name: name || email || "",
+  email: email ?? "",
+});

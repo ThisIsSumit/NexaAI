@@ -54,7 +54,9 @@ describe("Answer", () => {
       citations: [citation, citation],
     };
     const colours = (activeId: string | null) =>
-      [...render(turn, activeId).matchAll(/hover:bg-accent (bg-\w+)/g)].map((match) => match[1]);
+      [...render(turn, activeId).matchAll(/<span class="[^"]*hover:bg-accent[^"]* (bg-\w+)"/g)].map(
+        (match) => match[1],
+      );
     expect(colours(null)).toEqual(["bg-accent", "bg-accent"]);
     expect(colours("k:1")).toEqual(["bg-cite", "bg-accent"]);
     expect(colours("other:0")).toEqual(["bg-cite", "bg-cite"]);

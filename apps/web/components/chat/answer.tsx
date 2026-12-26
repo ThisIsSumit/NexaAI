@@ -102,12 +102,20 @@ export function Answer({ turn, live, latest, onAsk, activeId, onCite }: AnswerPr
               </p>
             )}
             {content && (
-              <div className="mt-3">
+              <div className="mt-3 max-md:hidden">
                 <CopyButton text={plainText(content)} />
               </div>
             )}
+            {latest && citations.length > 0 && (
+              <p className="mt-2.5 text-[13px] tracking-[0.02em] text-faint md:hidden">
+                Tap a number to see the source.
+              </p>
+            )}
             {latest && turn.followUps.length > 0 && (
-              <ul aria-label="Suggested questions" className="mt-4 flex flex-col gap-2">
+              <ul
+                aria-label="Suggested questions"
+                className="mt-4 flex flex-col gap-2 max-md:flex-row max-md:flex-wrap"
+              >
                 {turn.followUps.map((question, index) => (
                   <li
                     key={question}

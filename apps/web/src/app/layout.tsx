@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   title: "Nexa",
   description: "AI document workspace",
 };
+
+// Makes room for the keyboard on Android, so the message box stays above it.
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

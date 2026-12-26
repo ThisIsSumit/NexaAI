@@ -51,9 +51,9 @@ export function TextView({ text, passage }: { text: string; passage: Passage | n
       tabIndex={0}
       role="region"
       aria-label="Text"
-      className="min-h-0 flex-1 overflow-y-auto px-7 pb-7 outline-offset-[-2px]"
+      className="min-h-0 flex-1 overflow-y-auto px-7 pb-7 outline-offset-[-2px] max-md:px-3"
     >
-      <article className="mx-auto max-w-[680px] rounded-[10px] bg-paper px-14 pt-[52px] pb-[42px] text-[15px]/[26px] tracking-[0.01em] wrap-anywhere whitespace-pre-wrap text-ink-soft shadow-[0_24px_60px_rgb(0_0_0/0.35)]">
+      <article className="mx-auto max-w-[680px] rounded-[10px] bg-paper px-14 pt-[52px] pb-[42px] text-[15px]/[26px] tracking-[0.01em] wrap-anywhere whitespace-pre-wrap text-ink-soft shadow-[0_24px_60px_rgb(0_0_0/0.35)] max-md:px-5 max-md:pt-6 max-md:pb-6">
         {blocks.map((block) => {
           const part = shown && overlap(block, shown.charStart, shown.charEnd);
           return (

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "../ui/icon-button";
+import { isPhone } from "../ui/use-phone";
 import { ArrowRightIcon, StopIcon } from "../ui/icons";
 
 interface ComposerProps {
@@ -20,7 +21,8 @@ export function Composer({ busy, onSend, onStop }: ComposerProps) {
   useEffect(() => {
     if (busy || !returnFocus.current) return;
     returnFocus.current = false;
-    if (document.activeElement === document.body) input.current?.focus();
+    // On phones the keyboard would come up and cover the answer.
+    if (document.activeElement === document.body && !isPhone()) input.current?.focus();
   }, [busy]);
 
   function submit() {
@@ -37,13 +39,14 @@ export function Composer({ busy, onSend, onStop }: ComposerProps) {
         event.preventDefault();
         submit();
       }}
-      className="mx-5 mb-5 flex min-h-[55px] shrink-0 items-end gap-2 rounded-[14px] border border-border bg-surface py-[7.5px] pr-2 pl-4 focus-within:border-accent-soft"
+      className="mx-5 mb-5 flex min-h-[55px] shrink-0 items-end gap-2 rounded-[14px] border border-border bg-surface py-[7.5px] pr-2 pl-4 focus-within:border-accent-soft max-md:mx-3 max-md:mb-3 max-md:min-h-[60px]"
     >
       <textarea
         ref={input}
         rows={1}
         value={text}
         maxLength={2_000}
+        enterKeyHint="send"
         disabled={busy}
         aria-label="Ask about this document"
         placeholder="Ask about this document…"
@@ -54,7 +57,7 @@ export function Composer({ busy, onSend, onStop }: ComposerProps) {
           event.preventDefault();
           submit();
         }}
-        className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-[15px]/[22px] outline-none placeholder:text-faint disabled:cursor-not-allowed"
+        className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-[15px]/[22px] outline-none placeholder:text-faint disabled:cursor-not-allowed max-md:py-[11px] max-md:text-[16px]/[22px]"
       />
       {busy ? (
         <IconButton
@@ -63,7 +66,7 @@ export function Composer({ busy, onSend, onStop }: ComposerProps) {
           icon={<StopIcon />}
           variant="primary"
           onClick={onStop}
-          className="size-[38px] rounded-[10px]"
+          className="size-[38px] rounded-[10px] max-md:size-11"
         />
       ) : (
         <IconButton
@@ -72,7 +75,7 @@ export function Composer({ busy, onSend, onStop }: ComposerProps) {
           label="Send"
           icon={<ArrowRightIcon />}
           variant="primary"
-          className="size-[38px] rounded-[10px]"
+          className="size-[38px] rounded-[10px] max-md:size-11"
         />
       )}
     </form>

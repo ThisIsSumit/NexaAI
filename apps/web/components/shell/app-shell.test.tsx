@@ -1,8 +1,10 @@
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AppShell } from "./app-shell";
+import { DocumentStatusLine } from "./document-status";
 import { library } from "./sample-data";
-import { initials } from "./top-bar";
+import { initials } from "./account-menu";
 
 describe("AppShell", () => {
   const html = renderToStaticMarkup(
@@ -12,7 +14,7 @@ describe("AppShell", () => {
       library={library}
       text={"7.2 Either party may end this lease."}
       chat={{ conversationId: null, messages: [] }}
-      current={{ id: "d1", name: "Lease_Agreement.pdf", folder: "Lease & housing" }}
+      current={{ id: "d1", name: "Lease_Agreement.pdf", folder: "Lease & housing", pageCount: 12 }}
     />,
   );
 
@@ -25,6 +27,15 @@ describe("AppShell", () => {
       expect(label || text, markup).toBeTruthy();
     }
   });
+});
+
+it("says what state a document is in, and how many pages it has", () => {
+  const render = (props: ComponentProps<typeof DocumentStatusLine>) =>
+    renderToStaticMarkup(<DocumentStatusLine {...props} />).replace(/<[^>]*>/g, "");
+  expect(render({ status: "ready", pageCount: 12 })).toBe("Ready · 12 pages");
+  expect(render({ status: "ready", pageCount: 1 })).toBe("Ready · 1 page");
+  expect(render({ status: "ready", pageCount: null })).toBe("Ready");
+  expect(render({ status: "embedding", pageCount: null })).toBe("Chunking…");
 });
 
 describe("initials", () => {

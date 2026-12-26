@@ -3,6 +3,7 @@
 import type { Citation } from "@nexa/shared";
 import { useId, useRef } from "react";
 import { cx } from "../ui/cx";
+import { isPhone } from "../ui/use-phone";
 import { placeNear } from "../ui/place-near";
 
 /** "p. 4 · §7.2", or only the parts that are known. */
@@ -23,7 +24,8 @@ export function CitationPill({ citation, tone, onChoose }: CitationPillProps) {
   const location = locationOf(citation);
 
   function show() {
-    if (!button.current || !card.current) return;
+    // Phones show the source in a sheet instead.
+    if (!button.current || !card.current || isPhone()) return;
     card.current.showPopover();
     placeNear(button.current, card.current);
   }
@@ -46,12 +48,18 @@ export function CitationPill({ citation, tone, onChoose }: CitationPillProps) {
           onChoose();
           show();
         }}
-        className={cx(
-          "relative -top-px mx-px inline-grid h-[21px] min-w-[20px] cursor-pointer place-items-center rounded-[5px] px-1 align-middle font-mono text-[11px] font-semibold text-white transition-colors duration-150 hover:bg-accent",
-          tone === "dimmed" ? "bg-cite" : "bg-accent",
-        )}
+        // On phones an invisible 44 px square around the pill takes the tap. The pill itself lies
+        // above those squares, so neighbours never take each other's taps.
+        className="group relative -top-px mx-px inline-grid cursor-pointer align-middle max-md:mx-0.5 max-md:before:absolute max-md:before:top-1/2 max-md:before:left-1/2 max-md:before:size-11 max-md:before:-translate-1/2"
       >
-        {citation.n}
+        <span
+          className={cx(
+            "relative z-1 grid h-[21px] min-w-[20px] place-items-center rounded-[5px] px-1 font-mono text-[11px] font-semibold text-white transition-colors duration-150 group-hover:bg-accent max-md:h-[23px] max-md:min-w-[25px] max-md:text-[12px]",
+            tone === "dimmed" ? "bg-cite" : "bg-accent",
+          )}
+        >
+          {citation.n}
+        </span>
       </button>
       <span
         ref={card}

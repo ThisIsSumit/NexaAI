@@ -7,7 +7,7 @@ export function Chip({ type = "button", className, ...props }: ComponentProps<"b
     <button
       type={type}
       className={cx(
-        "min-h-9 cursor-pointer rounded-[14px] border border-border px-3.5 py-1.5 text-left text-[13px] text-muted transition-colors duration-150 hover:bg-surface hover:text-text",
+        "min-h-9 cursor-pointer rounded-[14px] border border-border px-3.5 py-1.5 text-left text-[13px] text-muted transition-colors duration-150 hover:bg-surface hover:text-text max-md:min-h-11 max-md:rounded-[22px]",
         className,
       )}
       {...props}
