@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+/* Set on the landing page when its effects load. Loops below the first screen wait for it. */
+@custom-variant awake (:root[data-awake] &);
 
 :root {
   color-scheme: dark;
@@ -30,6 +34,8 @@
   --highlight: #d0c7fc;
   --paper-line: #c8cee2;
   --tile: #20204d;
+  --paper-mid: #dce0ee;
+  --paper-back: #aaaec0;
 }
 
 @theme inline {
@@ -58,6 +64,8 @@
   --color-highlight: var(--highlight);
   --color-paper-line: var(--paper-line);
   --color-tile: var(--tile);
+  --color-paper-mid: var(--paper-mid);
+  --color-paper-back: var(--paper-back);
 
   --font-heading: var(--font-inter-tight), sans-serif;
   --font-sans: var(--font-inter), sans-serif;
@@ -78,6 +86,9 @@
   --animate-slide-up: slide-up 200ms ease-out backwards;
   --animate-shake: shake 280ms ease-in-out;
   --animate-marker: marker 900ms ease-out backwards;
+  --animate-stroke: stroke 900ms ease-out backwards;
+  --animate-glow: glow 3.2s ease-in-out infinite;
+  --animate-orbit: spin 20s linear infinite;
   --animate-caret: caret 1s step-end infinite;
   --animate-thinking: thinking 1s ease-in-out infinite;
 
@@ -152,6 +163,29 @@
   }
 }
 
+/* The marker for the landing page, where only transforms and opacity may move. */
+@keyframes stroke {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes caret {
   50% {
     opacity: 0;
@@ -192,6 +226,11 @@
   background-image: linear-gradient(var(--highlight), var(--highlight));
   background-repeat: no-repeat;
   background-size: 100% 100%;
+}
+
+@utility landing-width {
+  margin-inline: auto;
+  width: min(100% - 40px, 1200px);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -102,6 +102,10 @@ Clicking a citation scrolls the document to the passage and marks it. Escape cle
 - DOCX, TXT and MD files show the text that was read from them, rebuilt from the chunks.
 - `pnpm dev` and `pnpm build` copy the files pdf.js needs to `apps/web/public/pdfjs`, which git ignores.
 
+## Landing page
+
+The public page at `/` lives in `apps/web/components/landing`. It is static, and complete without JavaScript. GSAP, Lenis and Framer Motion load after the page itself: when it is idle on computers, and at the first touch on phones. All scroll effects are in `effects.ts`. Under reduced motion there is no smooth scroll, drift, tilt or pinning, and sections only fade in.
+
 ## Access rules
 
 - `apps/web/src/middleware.ts` requires a session for `/app` and every API route. The exceptions are `/api/auth/*` and `/api/health`.

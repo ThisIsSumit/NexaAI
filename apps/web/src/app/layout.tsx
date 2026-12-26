@@ -5,7 +5,12 @@ import "./globals.css";
 
 const interTight = Inter_Tight({ subsets: ["latin"], variable: "--font-inter-tight" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const jetBrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono" });
+// Only used for small labels, so it does not compete with the main text for the first paint.
+const jetBrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  preload: false,
+});
 
 export const metadata: Metadata = {
   title: "Nexa",
