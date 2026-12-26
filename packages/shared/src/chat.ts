@@ -51,6 +51,7 @@ export const chatEventSchema = z.discriminatedUnion("type", [
 export type ChatEvent = z.infer<typeof chatEventSchema>;
 
 export const DEFAULT_CHAT_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta";
 
 export const chatEnvSchema = z.object({
   /** A Gemini key. May be blank, in which case chat explains that it is not set up. */
@@ -59,4 +60,6 @@ export const chatEnvSchema = z.object({
     .string()
     .default("")
     .transform((model) => model || DEFAULT_CHAT_MODEL),
+  /** Only the end-to-end tests change this, to use a stand-in for Gemini. */
+  CHAT_API_URL: z.url().default(GEMINI_API),
 });

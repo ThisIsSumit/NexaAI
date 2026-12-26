@@ -1,23 +1,33 @@
+import { randomUUID } from "node:crypto";
 import { NotFoundError } from "@nexa/db";
 import { chatEnvSchema, chatRequestSchema, parseEnv, type ChatEvent } from "@nexa/shared";
-import { ApiError, withWorkspace } from "@/lib/api";
+import { ApiError, readJson, withWorkspace } from "@/lib/api";
 import { writeAnswer } from "@/lib/chat/answer";
 import { ModelError, streamGemini } from "@/lib/chat/model";
-import { limitMessage, overLimit } from "@/lib/chat/rate-limit";
+import { visitorId } from "@/lib/demo";
+import { enforceLimit, limits } from "@/lib/rate-limit";
+import { reportError } from "@/lib/report";
 import { search } from "@/lib/retrieval";
 import { getRedis } from "@/lib/services";
 
+export const maxDuration = 120;
+
 const TITLE_LENGTH = 80;
 
-/** Answers a question about one document. Streams the events in chatEventSchema. */
+/**
+ * Answers a question about one document. Streams the events in chatEventSchema. In the demo,
+ * nothing is saved, because every visitor shares that workspace.
+ */
 export function POST(request: Request) {
-  return withWorkspace(async ({ user, workspace, data }) => {
-    const body: unknown = await request.json().catch(() => {
-      throw new ApiError(400, "Invalid request");
-    });
-    const { question, documentId, conversationId } = chatRequestSchema.parse(body);
-    const wait = await overLimit(getRedis(), user.id!);
-    if (wait !== null) throw new ApiError(429, limitMessage(wait));
+  const handler: Parameters<typeof withWorkspace>[1] = async ({ user, workspace, data, demo }) => {
+    const body = chatRequestSchema.parse(await readJson(request));
+    const { question, documentId } = body;
+    const conversationId = demo ? undefined : body.conversationId;
+    if (demo) {
+      // In this order, so one visitor cannot use up the total after reaching their own limit.
+      await enforceLimit(getRedis(), limits.demoQuestions, visitorId(request.headers));
+      await enforceLimit(getRedis(), limits.demoTotal, "all");
+    } else await enforceLimit(getRedis(), limits.questions, user.id!);
 
     const document = await data.getDocument(documentId);
     if (!document) throw new NotFoundError("Document");
@@ -43,7 +53,9 @@ export function POST(request: Request) {
     }));
     const conversation =
       existing ??
-      (await data.createConversation({ title: question.slice(0, TITLE_LENGTH), documentId }));
+      (demo
+        ? { id: randomUUID() }
+        : await data.createConversation({ title: question.slice(0, TITLE_LENGTH), documentId }));
     const config = parseEnv(chatEnvSchema, process.env);
 
     const stopped = new AbortController();
@@ -66,10 +78,15 @@ export function POST(request: Request) {
             stream: (prompt, signal) =>
               streamGemini(
                 prompt,
-                { apiKey: config.LLM_API_KEY, model: config.CHAT_MODEL },
+                {
+                  url: config.CHAT_API_URL,
+                  apiKey: config.LLM_API_KEY,
+                  model: config.CHAT_MODEL,
+                },
                 signal,
               ),
             save: async (content, citations) => {
+              if (demo) return;
               // One after the other, so their times keep them in order.
               const message = { conversationId: conversation.id };
               await data.createMessage({ ...message, role: "user", content: question });
@@ -77,10 +94,13 @@ export function POST(request: Request) {
             },
           });
         } catch (error) {
-          const known = error instanceof ModelError;
-          console.error("Chat failed:", error, known ? (error.cause ?? "") : "");
-          const message = known ? error.message : "Something went wrong. Please try again.";
-          send({ type: "error", message });
+          if (error instanceof ModelError) {
+            console.error("Chat failed:", error.message, error.cause ?? "");
+            send({ type: "error", message: error.message });
+          } else {
+            reportError("Chat failed", error);
+            send({ type: "error", message: "Something went wrong. Please try again." });
+          }
         }
         if (!stopped.signal.aborted) controller.close();
       },
@@ -94,5 +114,6 @@ export function POST(request: Request) {
         "X-Accel-Buffering": "no",
       },
     });
-  });
+  };
+  return withWorkspace(request, handler, { allowDemo: true });
 }

@@ -8,6 +8,7 @@ import {
 import { sql, type SQL } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   customType,
   index,
@@ -19,6 +20,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
@@ -95,9 +97,16 @@ export const workspaces = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    /** The public demo. Anyone can read it, and nobody can change it through the app. */
+    isDemo: boolean("is_demo").notNull().default(false),
     createdAt,
   },
-  (table) => [index("workspaces_owner_id_idx").on(table.ownerId)],
+  (table) => [
+    index("workspaces_owner_id_idx").on(table.ownerId),
+    uniqueIndex("workspaces_one_demo")
+      .on(table.isDemo)
+      .where(sql`${table.isDemo}`),
+  ],
 );
 
 /** Library groups, such as "Lease & housing". */

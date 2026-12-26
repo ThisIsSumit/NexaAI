@@ -3,6 +3,8 @@ import { Button } from "../ui/button";
 export interface ShellUser {
   name: string;
   email: string;
+  /** A visitor of the public demo, who has no account. */
+  demo?: boolean;
 }
 
 export function initials(name: string) {
@@ -40,10 +42,16 @@ export function AccountMenu({ user, signOut }: AccountMenuProps) {
         popover="auto"
         className="fixed inset-auto top-14 right-4 m-0 w-60 rounded-xl border border-border bg-surface p-3 text-text"
       >
-        <p className="truncate px-2 pt-1 pb-3 text-[13px] text-muted">{user.email}</p>
+        {user.demo ? (
+          <p className="px-2 pt-1 pb-3 text-[13px]/5 text-muted">
+            This demo is read-only. Sign in to add your own files.
+          </p>
+        ) : (
+          <p className="truncate px-2 pt-1 pb-3 text-[13px] text-muted">{user.email}</p>
+        )}
         <form action={signOut}>
           <Button type="submit" variant="outline" size="sm" className="w-full">
-            Sign out
+            {user.demo ? "Sign in" : "Sign out"}
           </Button>
         </form>
       </div>

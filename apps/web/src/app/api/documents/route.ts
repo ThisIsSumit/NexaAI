@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { createDocumentSchema, documentMimeFor, type UploadTarget } from "@nexa/shared";
-import { ApiError, withWorkspace } from "@/lib/api";
+import { readJson, withWorkspace } from "@/lib/api";
+import { enforceLimit, limits } from "@/lib/rate-limit";
+import { getRedis } from "@/lib/services";
 import { createUploadUrl } from "@/lib/storage";
 
 /** Creates the document and returns a URL that the browser uploads the file to directly. */
 export function POST(request: Request) {
-  return withWorkspace(async ({ workspace, data }) => {
-    const body: unknown = await request.json().catch(() => {
-      throw new ApiError(400, "Invalid request");
-    });
-    const { name, sizeBytes } = createDocumentSchema.parse(body);
+  return withWorkspace(request, async ({ workspace, data }) => {
+    const { name, sizeBytes } = createDocumentSchema.parse(await readJson(request));
+    await enforceLimit(getRedis(), limits.uploads, workspace.id);
     const folder = await data.getUploadFolder();
     const document = await data.createDocument({
       folderId: folder.id,

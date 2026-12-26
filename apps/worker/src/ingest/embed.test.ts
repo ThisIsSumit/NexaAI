@@ -26,11 +26,9 @@ const answer: typeof fetch = (_url, init) => {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock.mockReset().mockImplementation(answer));
-  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 describe("makeBatches", () => {

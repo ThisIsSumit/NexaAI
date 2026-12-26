@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { EmbeddingApiError, requestEmbeddings, type EmbeddingService } from "@nexa/shared";
+import { log } from "../log";
 import { IngestError, ServiceError } from "./errors";
 import type { RateLimiter } from "./rate-limit";
 import { countTokens } from "./tokens";
@@ -56,7 +57,7 @@ async function embedBatch({ input, tokens }: Batch, config: EmbeddingConfig): Pr
       problem = error instanceof Error ? error.message : String(error);
       if (error instanceof EmbeddingApiError) {
         const { status, retryAfterMs } = error;
-        console.error(problem);
+        log.warn({ status, attempt, tokens }, "embedding request refused");
         if (status === 401 || status === 403)
           throw new IngestError("The embedding service refused the key. Check EMBEDDING_API_KEY.");
         if (status === 402)

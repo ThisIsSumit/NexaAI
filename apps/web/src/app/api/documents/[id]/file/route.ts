@@ -8,7 +8,7 @@ import { readObject } from "@/lib/storage";
  * checked on every request and the link never expires while a long document is open.
  */
 export function GET(request: Request, route: DocumentRoute) {
-  return withWorkspace(async (context) => {
+  return withWorkspace(request, async (context) => {
     const { mime, storageKey } = await loadDocument(context, route);
     // Other formats are shown as text. Serving them from this address could run their scripts.
     if (mime !== documentTypes.pdf) throw new ApiError(404, "Only PDFs can be opened as a file.");

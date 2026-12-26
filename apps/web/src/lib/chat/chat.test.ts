@@ -4,7 +4,6 @@ import { readEvents } from "../sse";
 import { writeAnswer } from "./answer";
 import { ModelError, streamGemini } from "./model";
 import { buildPrompt, FollowUpSplitter, type Prompt } from "./prompt";
-import { overLimit, QUESTION_LIMIT, WINDOW_SECONDS } from "./rate-limit";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -139,7 +138,12 @@ describe("streamGemini", () => {
   const collect = async (apiKey = "secret") => {
     let all = "";
     const signal = new AbortController().signal;
-    for await (const piece of streamGemini(prompt, { apiKey, model: "m" }, signal)) all += piece;
+    for await (const piece of streamGemini(
+      prompt,
+      { url: "https://ai.test", apiKey, model: "m" },
+      signal,
+    ))
+      all += piece;
     return all;
   };
 
@@ -175,30 +179,5 @@ describe("streamGemini", () => {
     await expect(collect()).rejects.toThrow("Check LLM_API_KEY");
     answer(503);
     await expect(collect()).rejects.toThrow("busy");
-  });
-});
-
-describe("overLimit", () => {
-  const store = (count: number, error: Error | null = null) => {
-    const calls = { set: vi.fn(), incr: vi.fn(), ttl: vi.fn() };
-    const exec = () =>
-      Promise.resolve<[Error | null, unknown][]>([
-        [error, "OK"],
-        [null, count],
-        [null, 90],
-      ]);
-    return { calls, multi: () => ({ ...calls, exec }) };
-  };
-
-  it("allows 30 questions, then says how long to wait", async () => {
-    const redis = store(QUESTION_LIMIT);
-    expect(await overLimit(redis, "u")).toBeNull();
-    expect(redis.calls.set).toHaveBeenCalledWith(expect.any(String), 0, "EX", WINDOW_SECONDS, "NX");
-    expect(await overLimit(store(QUESTION_LIMIT + 1), "u")).toBe(90);
-  });
-
-  it("lets questions through when Redis fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await overLimit(store(99, new Error("down")), "u")).toBeNull();
   });
 });

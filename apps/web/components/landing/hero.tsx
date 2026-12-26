@@ -58,7 +58,7 @@ export function Hero() {
             so you can click straight to the line it came from.
           </p>
           <div className="mt-8 flex flex-wrap gap-3.5 text-base">
-            <ButtonLink href="/app" variant="glow" className="h-[52px] rounded-[13px] px-6">
+            <ButtonLink href="/demo" variant="glow" className="h-[52px] rounded-[13px] px-6">
               Try the workspace →
             </ButtonLink>
             <ButtonLink

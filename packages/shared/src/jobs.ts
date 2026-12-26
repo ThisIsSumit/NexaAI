@@ -18,4 +18,6 @@ export const ingestJobOptions = {
   attempts: 3,
   backoff: { type: "exponential", delay: 2_000 },
   removeOnComplete: true,
+  /** The failed-jobs page lists these. */
+  removeOnFail: { age: 30 * 24 * 60 * 60 },
 };

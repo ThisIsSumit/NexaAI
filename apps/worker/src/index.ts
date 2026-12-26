@@ -1,83 +1,73 @@
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { createDb } from "@nexa/db";
-import {
-  documentChannel,
-  INGEST_QUEUE,
-  ingestJobSchema,
-  MAX_UPLOAD_BYTES,
-  s3ClientConfig,
-  SYSTEM_QUEUE,
-} from "@nexa/shared";
+import { documentChannel, INGEST_QUEUE, ingestJobSchema, SYSTEM_QUEUE } from "@nexa/shared";
 import { Worker } from "bullmq";
 import { Redis } from "ioredis";
-import { connection, loadIngestConfig, redisUrl } from "./config";
-import { embedDocuments } from "./ingest/embed";
-import { messageFor, IngestError } from "./ingest/errors";
+import { connection, redisUrl } from "./config";
+import { flushErrors, reportError } from "./errors";
+import { IngestError, messageFor } from "./ingest/errors";
 import { ingestDocument, markFailed, type IngestDeps } from "./ingest/ingest";
-import { RateLimiter } from "./ingest/rate-limit";
+import { causeOf, durationOf, jobFields, log } from "./log";
 import { processSystemJob } from "./processor";
+import { connectServices } from "./services";
 
-const config = loadIngestConfig();
-const { db, pool } = createDb(config.databaseUrl);
-const s3 = new S3Client(s3ClientConfig(config.storage));
+const { db, pool, download, embed } = connectServices();
 const publisher = new Redis(redisUrl);
-publisher.on("error", (error: Error) => console.error("Redis error:", error.message || error));
-const limiter = new RateLimiter(
-  config.embedding.EMBEDDING_REQUESTS_PER_MINUTE,
-  config.embedding.EMBEDDING_TOKENS_PER_MINUTE,
-);
-if (!config.embedding.EMBEDDING_API_KEY)
-  console.warn("EMBEDDING_API_KEY is not set, so documents will fail at the embedding step.");
+publisher.on("error", (error: Error) => log.error({ err: error }, "redis error"));
 
 const deps: IngestDeps = {
   db,
-  async download(storageKey) {
-    const object = await s3.send(
-      new GetObjectCommand({ Bucket: config.storage.S3_BUCKET, Key: storageKey }),
-    );
-    if (!object.Body) throw new Error("Storage returned no file");
-    if ((object.ContentLength ?? 0) > MAX_UPLOAD_BYTES)
-      throw new IngestError("This file is larger than 50 MB.");
-    return object.Body.transformToByteArray();
+  download,
+  embed,
+  publish(documentId, event) {
+    log.info({ documentId, status: event.status, pageCount: event.pageCount }, "document status");
+    return publisher.publish(documentChannel(documentId), JSON.stringify(event));
   },
-  embed: (texts) =>
-    embedDocuments(texts, {
-      url: config.embedding.EMBEDDING_API_URL,
-      apiKey: config.embedding.EMBEDDING_API_KEY,
-      model: config.embedding.EMBEDDING_MODEL,
-      limiter,
-    }),
-  publish: (documentId, event) =>
-    publisher.publish(documentChannel(documentId), JSON.stringify(event)),
 };
+
+/** An idle worker asks Redis for work once a minute. New jobs still wake it at once. */
+const drainDelay = 60;
 
 const systemWorker = new Worker(SYSTEM_QUEUE, (job) => Promise.resolve(processSystemJob(job)), {
   connection,
+  drainDelay,
 });
 const ingestWorker = new Worker(INGEST_QUEUE, (job) => ingestDocument(job.data, deps), {
   connection,
+  drainDelay,
   concurrency: 2,
   // Parsing a large PDF can hold the CPU for a while. Do not mistake that for a crash.
   lockDuration: 120_000,
 });
 
 for (const worker of [systemWorker, ingestWorker]) {
-  worker.on("ready", () => console.log(`Worker listening on ${worker.name}`));
-  worker.on("completed", (job) => console.log(`Job ${job.id} (${job.name}) completed`));
-  worker.on("failed", (job, error) =>
-    console.error(`Job ${job?.id} failed:`, error.message, error.cause ?? ""),
+  const queue = worker.name;
+  worker.on("ready", () => log.info({ queue }, "worker listening"));
+  worker.on("active", (job) =>
+    log.info({ queue, ...jobFields(job), waitedMs: Date.now() - job.timestamp }, "job started"),
   );
-  worker.on("error", (error) => console.error("Worker error:", error.message || error));
+  worker.on("completed", (job, result: unknown) =>
+    log.info({ queue, ...jobFields(job), durationMs: durationOf(job), result }, "job completed"),
+  );
+  worker.on("error", (error) => log.error({ queue, err: error }, "worker error"));
 }
 
-// Marked here and not in the job, so Retry only appears once the queue is done with the document.
+systemWorker.on("failed", (job, error) =>
+  reportError(error, { queue: SYSTEM_QUEUE, ...(job && jobFields(job)) }, "job failed"),
+);
+
 ingestWorker.on("failed", (job, error) => {
   void (async () => {
+    if (!job) return reportError(error, { queue: INGEST_QUEUE }, "job lost");
     // False while BullMQ still has attempts left.
-    if (!job || !(await job.isFailed())) return;
-    const { documentId } = ingestJobSchema.parse(job.data);
-    await markFailed(deps, documentId, messageFor(error));
-  })().catch((cause: unknown) => console.error("Could not mark the document as failed:", cause));
+    const final = await job.isFailed();
+    const fields = { queue: INGEST_QUEUE, ...jobFields(job), durationMs: durationOf(job), final };
+    // A file that cannot be read is the user's to fix. Anything else is ours.
+    if (error instanceof IngestError || !final)
+      log.warn({ ...fields, reason: error.message, cause: causeOf(error) }, "job failed");
+    else reportError(error, fields, "job failed");
+    // Marked here and not in the job, so Retry only appears once the queue is done with it.
+    if (final)
+      await markFailed(deps, ingestJobSchema.parse(job.data).documentId, messageFor(error));
+  })().catch((cause: unknown) => reportError(cause, {}, "could not mark the document as failed"));
 });
 
 let closing = false;
@@ -86,7 +76,8 @@ async function shutdown() {
   closing = true;
   // Lets active jobs finish before exiting.
   await Promise.all([systemWorker.close(), ingestWorker.close()]);
-  await Promise.all([publisher.quit(), pool.end()]);
+  await Promise.all([publisher.quit(), pool.end(), flushErrors()]);
+  log.info("worker stopped");
   process.exit(0);
 }
 process.on("SIGINT", () => void shutdown());

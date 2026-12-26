@@ -2,10 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { NextAuthRequest } from "next-auth";
 import { auth } from "@/auth";
 import { checkAccess } from "@/lib/access";
+import { DEMO_COOKIE } from "@/lib/demo";
 
 function guard(request: NextAuthRequest) {
   const { pathname, search } = request.nextUrl;
-  switch (checkAccess(pathname, Boolean(request.auth?.user))) {
+  // The cookie only opens the read-only demo, which getWorkspaceContext() enforces.
+  const known = Boolean(request.auth?.user) || request.cookies.has(DEMO_COOKIE);
+  switch (checkAccess(pathname, known)) {
     case "allow":
       return NextResponse.next();
     case "unauthorized":

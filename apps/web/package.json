@@ -16,6 +16,8 @@
     "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@nexa/db": "workspace:*",
     "@nexa/shared": "workspace:*",
+    "@sentry/browser": "^11.29.0",
+    "@sentry/node": "^11.29.0",
     "bullmq": "^6.9.1",
     "gsap": "^3.15.1",
     "ioredis": "^5.0.0",

@@ -12,3 +12,8 @@ next-env.d.ts
 
 # Copied from pdfjs-dist before dev and build
 apps/web/public/pdfjs/
+
+# Playwright's output, and embeddings kept between eval runs
+e2e/test-results/
+e2e/playwright-report/
+evals/.cache/

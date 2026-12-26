@@ -30,3 +30,47 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run ${{ matrix.task }}
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Made-up values. The bundle check below fails if any of them reaches the browser.
+      AUTH_SECRET: canary-auth-secret-0123456789-0123456789
+      EMBEDDING_API_KEY: canary-embedding-key-0123456789
+      LLM_API_KEY: canary-llm-key-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - name: Start Postgres, Redis, MinIO and Mailpit
+        run: |
+          docker compose up -d --wait postgres redis minio mailpit
+          docker compose run --rm minio-init
+      - run: pnpm build
+      - name: Check that no secret is in the browser's code
+        run: pnpm check:client
+      - run: pnpm --filter @nexa/e2e exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
+  worker-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/worker/Dockerfile -t nexa-worker .
+      - name: Check that it starts, and names the settings it misses
+        run: docker run --rm nexa-worker 2>&1 | tee /dev/stderr | grep "Missing or invalid environment variables"

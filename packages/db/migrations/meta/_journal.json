@@ -36,6 +36,13 @@
       "when": 1798174651969,
       "tag": "0004_voyage_embeddings",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798267857773,
+      "tag": "0005_demo_workspace",
+      "breakpoints": true
     }
   ]
 }

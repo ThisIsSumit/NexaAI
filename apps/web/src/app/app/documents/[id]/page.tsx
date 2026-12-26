@@ -27,7 +27,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
 
   return (
     <AppShell
-      user={shellUser(context.user)}
+      user={shellUser(context)}
       signOut={signOutAction}
       library={library}
       text={text}

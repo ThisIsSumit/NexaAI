@@ -3,8 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chunks, users, workspaces } from "./schema";
 import { createTestDatabase } from "./testing";
-import { createAuthAdapter, createUserWithWorkspace } from "./users";
-import { NotFoundError } from "./workspace";
+import { createAuthAdapter, createUserWithWorkspace, getDemoWorkspace } from "./users";
+import { forWorkspace, NotFoundError } from "./workspace";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let db: (typeof database)["db"];
@@ -152,5 +152,44 @@ describe("chunks", () => {
     expect(definitions).toContain("USING hnsw (embedding vector_cosine_ops)");
     expect(definitions).toContain("USING gin (tsv)");
     expect(definitions).toContain("USING btree (document_id)");
+  });
+});
+
+describe("the demo workspace", () => {
+  it("can be read, but not changed", async () => {
+    const owner = await database.createWorkspace("demo@example.com");
+    expect(await getDemoWorkspace(db)).toBeNull();
+    await db.update(workspaces).set({ isDemo: true }).where(eq(workspaces.id, owner.id));
+    expect(await getDemoWorkspace(db)).toMatchObject({ id: owner.id });
+
+    const { id: folderId } = await owner.data.getUploadFolder();
+    const { id: documentId } = await owner.data.createDocument({
+      ...file,
+      folderId,
+      storageKey: "demo",
+    });
+    const { id: conversationId } = await owner.data.createConversation({ title: "Q", documentId });
+
+    const demo = forWorkspace(db, owner.id, { readOnly: true });
+    expect(await demo.listDocuments()).toHaveLength(1);
+    const changes = [
+      demo.createFolder("F"),
+      demo.getUploadFolder(),
+      demo.createDocument({ ...file, folderId, storageKey: "x" }),
+      demo.startIngest(documentId),
+      demo.failDocument(documentId, "x"),
+      demo.createConversation({ title: "Q" }),
+      demo.createMessage({ conversationId, role: "user", content: "Hi" }),
+    ];
+    for (const change of await Promise.allSettled(changes))
+      expect(change).toMatchObject({ status: "rejected", reason: { name: "ReadOnlyError" } });
+    expect(await demo.getDocument(documentId)).toMatchObject({ status: "uploaded" });
+  });
+
+  it("is the only one", async () => {
+    const second = await database.createWorkspace("second@example.com");
+    await expect(
+      db.update(workspaces).set({ isDemo: true }).where(eq(workspaces.id, second.id)),
+    ).rejects.toThrow();
   });
 });

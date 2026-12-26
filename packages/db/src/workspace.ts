@@ -23,6 +23,14 @@ export class NotFoundError extends Error {
   }
 }
 
+/** Something tried to change a workspace that was opened for reading only. */
+export class ReadOnlyError extends Error {
+  constructor() {
+    super("This workspace is read-only");
+    this.name = "ReadOnlyError";
+  }
+}
+
 type NewDocument = Pick<
   typeof documents.$inferInsert,
   "folderId" | "name" | "mime" | "sizeBytes" | "storageKey"
@@ -53,7 +61,11 @@ const foundChunkColumns = {
  * The only way for the web app to read or write workspace data. Every query here filters by
  * `workspaceId`, which must come from the session and never from the request.
  */
-export function forWorkspace(db: Database, workspaceId: string) {
+export function forWorkspace(
+  db: Database,
+  workspaceId: string,
+  { readOnly = false }: { readOnly?: boolean } = {},
+) {
   const inWorkspace = eq(folders.workspaceId, workspaceId);
 
   async function getDocument(documentId: string) {
@@ -73,16 +85,22 @@ export function forWorkspace(db: Database, workspaceId: string) {
     return conversation ?? null;
   }
 
+  /** Wraps every function that changes something. */
+  const write =
+    <A extends unknown[], R>(change: (...args: A) => Promise<R>) =>
+    (...args: A): Promise<R> =>
+      readOnly ? Promise.reject(new ReadOnlyError()) : change(...args);
+
   return {
     listFolders: () => db.select().from(folders).where(inWorkspace).orderBy(asc(folders.name)),
 
-    async createFolder(name: string) {
+    createFolder: write(async (name: string) => {
       const [folder] = await db.insert(folders).values({ workspaceId, name }).returning();
       return folder!;
-    },
+    }),
 
     /** Where uploads go when no folder is chosen: the oldest folder, created if there is none. */
-    getUploadFolder: () =>
+    getUploadFolder: write(() =>
       db.transaction(async (tx) => {
         // The lock stops files dropped together from each creating a folder.
         await tx
@@ -103,6 +121,7 @@ export function forWorkspace(db: Database, workspaceId: string) {
           .returning();
         return created!;
       }),
+    ),
 
     listDocuments: () =>
       db
@@ -114,7 +133,7 @@ export function forWorkspace(db: Database, workspaceId: string) {
 
     getDocument,
 
-    async createDocument({ folderId, name, mime, sizeBytes, storageKey }: NewDocument) {
+    createDocument: write(async ({ folderId, name, mime, sizeBytes, storageKey }: NewDocument) => {
       const [folder] = await db
         .select({ id: folders.id })
         .from(folders)
@@ -125,10 +144,10 @@ export function forWorkspace(db: Database, workspaceId: string) {
         .values({ folderId, name, mime, sizeBytes, storageKey })
         .returning();
       return document!;
-    },
+    }),
 
     /** Claims a new or failed document for processing. Null means someone else already did. */
-    async startIngest(documentId: string) {
+    startIngest: write(async (documentId: string) => {
       if (!(await getDocument(documentId))) throw new NotFoundError("Document");
       const [claimed] = await db
         .update(documents)
@@ -136,15 +155,15 @@ export function forWorkspace(db: Database, workspaceId: string) {
         .where(and(eq(documents.id, documentId), inArray(documents.status, ["uploaded", "failed"])))
         .returning();
       return claimed ?? null;
-    },
+    }),
 
-    async failDocument(documentId: string, error: string) {
+    failDocument: write(async (documentId: string, error: string) => {
       if (!(await getDocument(documentId))) throw new NotFoundError("Document");
       await db
         .update(documents)
         .set({ status: "failed", error })
         .where(eq(documents.id, documentId));
-    },
+    }),
 
     /** All chunks of a document, or only those of one page. */
     listChunks: (documentId: string, page?: number) => {
@@ -241,14 +260,16 @@ export function forWorkspace(db: Database, workspaceId: string) {
       return conversation ?? null;
     },
 
-    async createConversation({ title, documentId }: { title: string; documentId?: string }) {
-      if (documentId && !(await getDocument(documentId))) throw new NotFoundError("Document");
-      const [conversation] = await db
-        .insert(conversations)
-        .values({ workspaceId, title, documentId })
-        .returning();
-      return conversation!;
-    },
+    createConversation: write(
+      async ({ title, documentId }: { title: string; documentId?: string }) => {
+        if (documentId && !(await getDocument(documentId))) throw new NotFoundError("Document");
+        const [conversation] = await db
+          .insert(conversations)
+          .values({ workspaceId, title, documentId })
+          .returning();
+        return conversation!;
+      },
+    ),
 
     listMessages: (conversationId: string) =>
       db
@@ -263,14 +284,14 @@ export function forWorkspace(db: Database, workspaceId: string) {
         )
         .orderBy(asc(messages.createdAt)),
 
-    async createMessage({ conversationId, role, content, citations }: NewMessage) {
+    createMessage: write(async ({ conversationId, role, content, citations }: NewMessage) => {
       if (!(await getConversation(conversationId))) throw new NotFoundError("Conversation");
       const [message] = await db
         .insert(messages)
         .values({ conversationId, role, content, citations })
         .returning();
       return message!;
-    },
+    }),
   };
 }
 

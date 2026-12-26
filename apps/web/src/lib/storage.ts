@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   NotFound,
@@ -6,7 +7,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { parseEnv, s3ClientConfig, storageEnvSchema } from "@nexa/shared";
+import { parseEnv, s3ClientConfig, SNIFF_BYTES, storageEnvSchema } from "@nexa/shared";
 
 const UPLOAD_URL_SECONDS = 15 * 60;
 
@@ -47,6 +48,21 @@ export function readObject(storageKey: string, range: string | undefined, signal
   return client.send(new GetObjectCommand({ Bucket: bucket, Key: storageKey, Range: range }), {
     abortSignal: signal,
   });
+}
+
+/** The first bytes of a file, for checking its type. */
+export async function readStart(storageKey: string) {
+  const { client, bucket } = getStorage();
+  const range = `bytes=0-${SNIFF_BYTES - 1}`;
+  const object = await client.send(
+    new GetObjectCommand({ Bucket: bucket, Key: storageKey, Range: range }),
+  );
+  return object.Body!.transformToByteArray();
+}
+
+export async function deleteObject(storageKey: string) {
+  const { client, bucket } = getStorage();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: storageKey }));
 }
 
 /** Null when nothing has been uploaded yet. */

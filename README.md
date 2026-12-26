@@ -2,6 +2,64 @@
 
 An AI document workspace. Upload documents, ask questions, and get answers that cite the exact passage.
 
+![Asking a question about a lease, then clicking the citations to see the highlighted passages](docs/demo.gif)
+
+- Answers use only your documents. When the answer isn't there, Nexa says so.
+- Every citation opens the page and highlights the quoted sentence. Quotes are copied from the file, never written by the model.
+- Works with PDF, DOCX, TXT and MD, on computers and phones.
+
+## Results
+
+Measured with `pnpm eval` on 20 questions about two documents. [All questions and answers](evals/results.md).
+
+| Measure                                                        | Result          |
+| -------------------------------------------------------------- | --------------- |
+| Retrieval hit rate: the expected page is in the top 8 passages | 100% (20 of 20) |
+| Expected page ranked first                                     | 75% (15 of 20)  |
+| Citation accuracy: citations that point to the expected page   | 100% (21 of 21) |
+| Answers that cite the expected page. One answer cited nothing  | 95% (19 of 20)  |
+
+This is a small test on short documents written for this project. Picking 8 passages at random would already reach a hit rate of 58%.
+
+## How it works
+
+```mermaid
+flowchart LR
+  browser([Browser])
+  subgraph vercel [Vercel]
+    web[Next.js app and API]
+  end
+  subgraph railway [Railway]
+    worker[Ingest worker]
+  end
+  db[(Postgres and pgvector<br/>Neon)]
+  redis[(Redis<br/>Upstash)]
+  files[(Files<br/>Cloudflare R2)]
+  voyage{{Voyage AI<br/>embeddings}}
+  gemini{{Gemini<br/>answers}}
+
+  browser -- questions, live status --> web
+  browser -- upload with a signed URL --> files
+  web -- hybrid search --> db
+  web -- jobs, limits --> redis
+  web -- question --> voyage
+  web -- passages and question --> gemini
+  redis -- jobs --> worker
+  worker -- reads --> files
+  worker -- passages --> voyage
+  worker -- chunks and vectors --> db
+```
+
+**Retrieval.** The worker splits each page into passages of about 500 tokens that overlap by 80, and remembers where each one sits on the page. A question runs two searches: the 30 closest passages by meaning (pgvector) and the 30 best by keyword (Postgres full-text search). Reciprocal Rank Fusion merges them, and the best 8 go to the model.
+
+**Citations.** The model sees the passages as a numbered list and must cite each claim as `[n]`. The app then:
+
+1. removes every number that has no matching passage;
+2. finds the sentence of that passage that best matches the claim, and copies it from the document;
+3. uses its character positions to highlight the same words in the viewer.
+
+So a citation can never point to text that does not exist. The model can still cite a real passage that does not fully support its claim, or forget a citation, which is what the eval measures.
+
 ## What's here
 
 | Path              | Purpose                                                       |
@@ -10,6 +68,8 @@ An AI document workspace. Upload documents, ask questions, and get answers that 
 | `apps/worker`     | Background jobs with BullMQ                                   |
 | `packages/db`     | Drizzle ORM schema, client and migrations                     |
 | `packages/shared` | Zod schemas and shared types                                  |
+| `e2e`             | Playwright tests of the whole app                             |
+| `evals`           | Questions, sample documents and the answer quality script     |
 | `design`          | Screen designs. Tokens live in `apps/web/src/app/globals.css` |
 
 ## Setup
@@ -22,6 +82,7 @@ cp .env.example .env   # then set AUTH_SECRET, see the comment in the file
 pnpm infra:up          # Postgres, Redis, MinIO and Mailpit
 pnpm db:migrate
 pnpm db:seed           # optional: demo@example.com with a "Demo workspace"
+pnpm db:seed:demo      # optional: the public demo, needs EMBEDDING_API_KEY
 pnpm dev               # web and worker
 ```
 
@@ -63,7 +124,7 @@ Without a payment method, the service allows 3 requests and 10,000 tokens a minu
 Processing a document sends its text to MongoDB, which can use it to improve its models. You can manage that in your MongoDB organization settings.
 
 1. `POST /api/documents` creates the document and returns a presigned URL. The browser sends the file straight to storage.
-2. `POST /api/documents/[id]/complete` checks that the file arrived, then queues an `ingest` job. Retry uses the same route.
+2. `POST /api/documents/[id]/complete` checks the size and the first bytes of the file, then queues an `ingest` job. Retry uses the same route.
 3. The worker (`apps/worker/src/ingest`) parses, chunks and embeds the file, and publishes each status on Redis.
 4. `GET /api/documents/[id]/events` streams those statuses to the browser.
 
@@ -122,9 +183,26 @@ The public page at `/` lives in `apps/web/components/landing`. It is static, and
 
 ## Access rules
 
-- `apps/web/src/middleware.ts` requires a session for `/app` and every API route. The exceptions are `/api/auth/*` and `/api/health`.
+- `apps/web/src/middleware.ts` requires a session, or the demo cookie, for `/app` and every API route. The exceptions are `/api/auth/*` and `/api/health`.
 - Pages and API routes read data with `getWorkspaceContext().data`, which limits every query to the signed-in user's workspace. ESLint stops the web app from importing the tables directly.
-- To add a query, add it to `packages/db/src/workspace.ts` and cover it in the isolation test.
+- To add a query, add it to `packages/db/src/workspace.ts` and cover it in the isolation test. If it changes something, wrap it in `write()`.
+- `apps/web/src/app/api/routes.test.ts` calls every API route as the owner, as another user, signed out and as a demo visitor. It fails when a route is added without a case.
+- `apps/web/src/lib/rate-limit.ts` holds the limits: 30 questions in 10 minutes, 40 new files an hour, and 60 processing runs an hour.
+- `pnpm check:client` fails when a secret is in the code sent to browsers. Run it after `pnpm build`.
+
+## Public demo
+
+"Try the workspace" on the landing page opens `/demo`, which needs no account. `pnpm db:seed:demo` creates that workspace from the two PDFs in `evals/fixtures`. Until then, the button leads to the sign-in page.
+
+- Visitors can read and ask, and nothing else. Both the API and the database layer refuse changes.
+- Questions are not saved, because all visitors share the workspace. So a follow-up question does not know the one before it.
+- Each visitor gets 10 questions in 10 minutes, and all visitors together 200 a day. Without Redis, the demo stops answering instead of running without limits.
+
+## Watching the worker
+
+- The worker writes one JSON object per line: each job's start, status changes, duration and result, with the document's id. File names and text are never logged.
+- `/app/admin/jobs` lists failed jobs with their reasons, and can retry them. Set `ADMIN_EMAILS` to the addresses that may open it. Everyone else gets a 404.
+- Set `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` to send unexpected errors to Sentry. Requests, cookies, addresses and database values are removed first. Problems with a user's file are logged, but not sent.
 
 ## Checks
 
@@ -135,7 +213,94 @@ pnpm typecheck
 pnpm test
 ```
 
-GitHub Actions runs the same checks on pull requests and on pushes to `main`.
+The end-to-end tests sign in, upload a PDF, ask, and check that the cited words are highlighted. They need `pnpm infra:up`, and use their own database and stand-ins for the AI services:
+
+```bash
+pnpm --filter @nexa/e2e exec playwright install chromium   # once
+pnpm build
+pnpm test:e2e
+```
+
+`pnpm eval` measures answer quality with the real models and writes `evals/results.md`. It needs only the two API keys. The first run takes about 6 minutes on the free limits.
+
+GitHub Actions:
+
+| Workflow     | When                                  | What                                                              |
+| ------------ | ------------------------------------- | ----------------------------------------------------------------- |
+| `ci.yml`     | Pull requests, and pushes to `main`   | All checks, the end-to-end tests, and a build of the worker image |
+| `deploy.yml` | After CI passes on `main`, if enabled | Migrations, then the web app and the worker                       |
+| `evals.yml`  | By hand                               | `pnpm eval`, with the report in the run's summary                 |
+
+## Deploying
+
+Create the services first, then the settings, then turn on the workflow.
+
+**1. Services**
+
+- **Neon**: create a Postgres 17 project. Copy both connection strings, the pooled one and the direct one. The first migration turns on pgvector.
+- **Upstash**: create a Redis database with eviction **off**, because evicted keys would lose jobs. Copy the `rediss://` address.
+- **Cloudflare R2**: create a bucket and an API token that can read and write its objects. Keep the bucket private, and add this CORS policy with your own address:
+
+  ```json
+  [
+    {
+      "AllowedOrigins": ["https://your-app.vercel.app"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["Content-Type"],
+      "MaxAgeSeconds": 3600
+    }
+  ]
+  ```
+
+- **Email**: any SMTP service, such as Resend, for the sign-in links.
+- **Sentry**: one project is enough. Its DSN goes in both Sentry settings.
+- **Vercel**: import the repository and set the root directory to `apps/web`. Choose a region near the database. `vercel.json` turns off Vercel's own deployments, because GitHub Actions makes them.
+- **Railway**: create a project with an empty service named `worker`. `railway.json` points it to `apps/worker/Dockerfile`. The same Dockerfile works as a background worker on Render.
+
+**2. Settings for the running apps**
+
+| Variable                                                       | Web | Worker | Value                                                 |
+| -------------------------------------------------------------- | --- | ------ | ----------------------------------------------------- |
+| `DATABASE_URL`                                                 | ✓   | ✓      | Neon's **pooled** address                             |
+| `REDIS_URL`                                                    | ✓   | ✓      | Upstash's `rediss://` address                         |
+| `S3_ENDPOINT`                                                  | ✓   | ✓      | `https://<account id>.r2.cloudflarestorage.com`       |
+| `S3_REGION`, `S3_FORCE_PATH_STYLE`                             | ✓   | ✓      | `auto`, `true`                                        |
+| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`        | ✓   | ✓      | From R2                                               |
+| `EMBEDDING_API_KEY`, `EMBEDDING_API_URL`, `EMBEDDING_MODEL`    | ✓   | ✓      | As in `.env.example`                                  |
+| `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE` |     | ✓      | Your account's limits                                 |
+| `LLM_API_KEY`                                                  | ✓   |        | Gemini key. `CHAT_MODEL` is optional                  |
+| `AUTH_SECRET`, `AUTH_URL`                                      | ✓   |        | A **new** secret, and the app's public address        |
+| `EMAIL_SERVER`, `EMAIL_FROM`                                   | ✓   |        | From the email service                                |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                         | ✓   |        | Optional. Add the redirect URI for the public address |
+| `ADMIN_EMAILS`                                                 | ✓   |        | Your own address                                      |
+| `SENTRY_DSN`                                                   | ✓   | ✓      | Optional                                              |
+| `NEXT_PUBLIC_SENTRY_DSN`                                       | ✓   |        | Optional                                              |
+
+**3. Settings for GitHub Actions**
+
+Add these under Settings > Secrets and variables > Actions:
+
+| Name                                                 | Kind     | Value                                          |
+| ---------------------------------------------------- | -------- | ---------------------------------------------- |
+| `MIGRATION_DATABASE_URL`                             | Secret   | Neon's **direct** address                      |
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Secret   | From Vercel's account and project settings     |
+| `RAILWAY_TOKEN`                                      | Secret   | A project token for the production environment |
+| `EMBEDDING_API_KEY`, `LLM_API_KEY`                   | Secret   | Only for `evals.yml`                           |
+| `RAILWAY_SERVICE`                                    | Variable | Only if the service is not named `worker`      |
+| `DEPLOY_ENABLED`                                     | Variable | `true`, once everything else is set            |
+
+The next push to `main` that passes CI is deployed.
+
+**4. The demo**
+
+Put the worker's settings in a file named `.env.production`, which git ignores, and run this once:
+
+```bash
+set -a; source .env.production; set +a
+pnpm db:seed:demo
+```
+
+Then check `/api/health`, "Try the workspace", and an upload of your own.
 
 ## Changing the database
 

@@ -33,6 +33,15 @@ export interface UploadItem {
   retry?: "upload" | "processing";
 }
 
+class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function post(url: string, body?: unknown): Promise<unknown> {
   const response = await fetch(url, {
     method: "POST",
@@ -44,7 +53,10 @@ async function post(url: string, body?: unknown): Promise<unknown> {
   const json: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = apiErrorSchema.safeParse(json);
-    throw new Error(parsed.success ? parsed.data.error : "Something went wrong. Please try again.");
+    throw new RequestError(
+      response.status,
+      parsed.success ? parsed.data.error : "Something went wrong. Please try again.",
+    );
   }
   return json;
 }
@@ -88,7 +100,9 @@ export function useUploads(initial: UploadItem[]) {
       patch(key, { status: "parsing", sent: 1 });
     } catch (error) {
       const message = error instanceof Error ? error.message : OFFLINE;
-      patch(key, { status: "failed", error: message, retry: "upload" });
+      // 415 means the file is not what its name says, so sending it again cannot help.
+      const useless = error instanceof RequestError && error.status === 415;
+      patch(key, { status: "failed", error: message, retry: useless ? undefined : "upload" });
     }
   }
 

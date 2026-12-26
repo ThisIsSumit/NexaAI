@@ -9,7 +9,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@nexa/db", "@nexa/shared"],
-  serverExternalPackages: ["bullmq"],
+  serverExternalPackages: ["bullmq", "@sentry/node"],
   outputFileTracingRoot: root,
   // The root ESLint config covers this app through `pnpm lint`.
   eslint: { ignoreDuringBuilds: true },

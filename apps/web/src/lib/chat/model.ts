@@ -2,7 +2,6 @@ import { z } from "zod";
 import { readEvents } from "../sse";
 import type { Prompt } from "./prompt";
 
-const API = "https://generativelanguage.googleapis.com/v1beta";
 const TIMEOUT_MS = 60_000;
 
 /** The answer could not be written. The message is shown to the user; `cause` is for the log. */
@@ -41,13 +40,13 @@ function explain(status: number) {
 /** Streams the text of an answer from Gemini. */
 export async function* streamGemini(
   { system, messages }: Prompt,
-  { apiKey, model }: { apiKey: string; model: string },
+  { url, apiKey, model }: { url: string; apiKey: string; model: string },
   signal: AbortSignal,
 ): AsyncGenerator<string> {
   if (!apiKey) throw new ModelError("Chat isn't set up yet: LLM_API_KEY is missing.");
   try {
     const response = await fetch(
-      `${API}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+      `${url}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },

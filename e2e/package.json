@@ -1,0 +1,20 @@
+{
+  "name": "@nexa/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "tsx prepare.ts && playwright test",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@nexa/shared": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.0",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  }
+}

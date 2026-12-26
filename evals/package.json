@@ -1,0 +1,23 @@
+{
+  "name": "@nexa/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx run.ts",
+    "fixtures": "tsx build-fixtures.ts",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-pgvector": "0.2.0",
+    "@nexa/db": "workspace:*",
+    "@nexa/shared": "workspace:*",
+    "@types/node": "^22.20.0",
+    "pdf-lib": "^1.17.1",
+    "tsx": "^4.23.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

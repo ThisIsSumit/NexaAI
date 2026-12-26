@@ -1,6 +1,12 @@
 import type { Database } from "@nexa/db";
 import { chunks, documents } from "@nexa/db/schema";
-import { documentMimeSchema, ingestJobSchema, type DocumentEvent } from "@nexa/shared";
+import {
+  documentMimeSchema,
+  ingestJobSchema,
+  matchesType,
+  wrongTypeMessage,
+  type DocumentEvent,
+} from "@nexa/shared";
 import { eq } from "drizzle-orm";
 import { chunkPages } from "./chunk";
 import { IngestError } from "./errors";
@@ -40,7 +46,10 @@ export async function ingestDocument(data: unknown, deps: IngestDeps) {
 
   await update(deps, documentId, { status: "parsing", error: null });
   const file = await deps.download(document.storageKey);
-  const { pages, pageCount } = await parseDocument(documentMimeSchema.parse(document.mime), file);
+  // Checked on upload too, but the upload link stays valid for a while after that.
+  const mime = documentMimeSchema.parse(document.mime);
+  if (!matchesType(mime, file)) throw new IngestError(wrongTypeMessage(mime));
+  const { pages, pageCount } = await parseDocument(mime, file);
 
   await update(deps, documentId, { status: "chunking", pageCount });
   const pieces = chunkPages(pages);

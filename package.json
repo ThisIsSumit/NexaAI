@@ -19,7 +19,11 @@
     "infra:down": "docker compose down",
     "db:generate": "pnpm --filter @nexa/db generate",
     "db:migrate": "pnpm --filter @nexa/db migrate",
-    "db:seed": "pnpm --filter @nexa/db seed"
+    "db:seed": "pnpm --filter @nexa/db seed",
+    "db:seed:demo": "pnpm --filter @nexa/worker seed:demo",
+    "test:e2e": "pnpm --filter @nexa/e2e e2e",
+    "eval": "pnpm --filter @nexa/evals start",
+    "check:client": "node scripts/check-client-bundle.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

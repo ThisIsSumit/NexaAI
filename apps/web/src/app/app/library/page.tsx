@@ -9,5 +9,5 @@ export default async function LibraryPage() {
   if (!context) redirect("/signin?callbackUrl=/app/library");
   const library = await loadLibrary(context.data);
   if (library.every(({ documents }) => documents.length === 0)) redirect("/app/upload");
-  return <LibraryScreen user={shellUser(context.user)} signOut={signOutAction} library={library} />;
+  return <LibraryScreen user={shellUser(context)} signOut={signOutAction} library={library} />;
 }

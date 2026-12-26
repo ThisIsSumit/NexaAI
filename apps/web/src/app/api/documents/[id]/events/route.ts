@@ -3,13 +3,15 @@ import { loadDocument, withWorkspace, type DocumentRoute } from "@/lib/api";
 import { onDocumentEvent } from "@/lib/document-events";
 
 export const dynamic = "force-dynamic";
+/** The most that Vercel's free plan allows. The browser reconnects by itself afterwards. */
+export const maxDuration = 300;
 
 /** Re-reads the row this often. Keeps the connection alive and covers any missed message. */
 const REFRESH_MS = 10_000;
 
 /** Streams status changes as Server-Sent Events, and ends when the document is ready or failed. */
 export function GET(request: Request, route: DocumentRoute) {
-  return withWorkspace(async (context) => {
+  return withWorkspace(request, async (context) => {
     const { id } = await loadDocument(context, route);
     const encoder = new TextEncoder();
     let close = () => {};

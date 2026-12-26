@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import type { Database } from "./client";
-import { chunks } from "./schema";
+import { chunks, documents } from "./schema";
 import { createUserWithWorkspace, getDefaultWorkspace } from "./users";
 import { forWorkspace } from "./workspace";
 
@@ -39,8 +40,14 @@ export async function createTestDatabase() {
         sizeBytes: 1,
         storageKey: crypto.randomUUID(),
       });
-      await db.insert(chunks).values(rows.map((row, ordinal) => ({ ...row, documentId, ordinal })));
+      if (rows.length > 0)
+        await db
+          .insert(chunks)
+          .values(rows.map((row, ordinal) => ({ ...row, documentId, ordinal })));
       return documentId;
     },
+
+    markReady: (documentId: string) =>
+      db.update(documents).set({ status: "ready" }).where(eq(documents.id, documentId)),
   };
 }

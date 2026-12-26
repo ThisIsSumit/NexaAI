@@ -47,3 +47,12 @@ export async function getDefaultWorkspace(db: Database, userId: string) {
     .limit(1);
   return workspace ?? null;
 }
+
+/** The public demo, or null when it has not been seeded. */
+export async function getDemoWorkspace(db: Database) {
+  const [workspace] = await db
+    .select({ id: workspaces.id, name: workspaces.name })
+    .from(workspaces)
+    .where(eq(workspaces.isDemo, true));
+  return workspace ?? null;
+}
