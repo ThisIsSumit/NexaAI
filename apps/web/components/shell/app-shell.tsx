@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConversationProps } from "../chat/conversation";
+import type { Passage } from "../viewer/passage";
 import { ChatPane } from "./chat-pane";
 import { DocumentPane } from "./document-pane";
 import { Sidebar, type LibraryFolder } from "./sidebar";
@@ -12,14 +13,26 @@ interface AppShellProps {
   signOut: () => Promise<void>;
   library: LibraryFolder[];
   current: CurrentDocument;
+  /** The text to show, or null when the document is a PDF. */
+  text: string | null;
   chat: Pick<ConversationProps, "conversationId" | "messages">;
 }
 
-export function AppShell({ user, signOut, library, current, chat }: AppShellProps) {
+export function AppShell({ user, signOut, library, current, text, chat }: AppShellProps) {
   // Only matters from 768 to 1023 px, where the chat slides over the document.
   const [chatOpen, setChatOpen] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+
+  const [passage, setPassage] = useState<Passage | null>(null);
+
+  useEffect(() => {
+    // While the chat covers the document, Escape closes the chat instead.
+    if (!passage || chatOpen) return;
+    const clear = (event: KeyboardEvent) => event.key === "Escape" && setPassage(null);
+    window.addEventListener("keydown", clear);
+    return () => window.removeEventListener("keydown", clear);
+  }, [passage, chatOpen]);
 
   const closeChat = useCallback(() => setChatOpen(false), []);
 
@@ -51,7 +64,14 @@ export function AppShell({ user, signOut, library, current, chat }: AppShellProp
       </div>
       <div className="flex min-h-0 flex-1">
         <Sidebar library={library} currentId={current.id} inert={chatOpen} />
-        <DocumentPane inert={chatOpen} />
+        <DocumentPane
+          key={current.id}
+          id={current.id}
+          name={current.name}
+          text={text}
+          passage={passage}
+          inert={chatOpen}
+        />
         {chatOpen && (
           <div
             aria-hidden="true"
@@ -60,7 +80,17 @@ export function AppShell({ user, signOut, library, current, chat }: AppShellProp
           />
         )}
         <ChatPane
-          conversation={{ documentId: current.id, documentName: current.name, ...chat }}
+          conversation={{
+            documentId: current.id,
+            documentName: current.name,
+            ...chat,
+            activeId: passage?.id ?? null,
+            onCite: (id, citation) => {
+              setPassage((old) => ({ id, citation, jump: (old?.jump ?? 0) + 1 }));
+              // The slide-over would hide the passage.
+              setChatOpen(false);
+            },
+          }}
           open={chatOpen}
           onClose={closeChat}
           closeButtonRef={closeButton}

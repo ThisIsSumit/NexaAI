@@ -1,5 +1,6 @@
 "use client";
 
+import type { Citation } from "@nexa/shared";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "../logo";
 import { Answer } from "./answer";
@@ -12,12 +13,21 @@ export interface ConversationProps {
   documentName: string;
   conversationId: string | null;
   messages: ChatMessage[];
+  /** The pill whose passage is shown in the document. */
+  activeId: string | null;
+  onCite: (id: string, citation: Citation) => void;
 }
 
 /** How close to the end still counts as reading the end. */
 const NEAR_END = 80;
 
-export function Conversation({ documentId, documentName, ...initial }: ConversationProps) {
+export function Conversation({
+  documentId,
+  documentName,
+  activeId,
+  onCite,
+  ...initial
+}: ConversationProps) {
   const { turns, busy, send, stop } = useChat(documentId, initial);
   const [oldKeys] = useState(() => new Set(turns.map(({ key }) => key)));
   const scroller = useRef<HTMLDivElement>(null);
@@ -70,6 +80,8 @@ export function Conversation({ documentId, documentName, ...initial }: Conversat
                 live={!oldKeys.has(turn.key)}
                 latest={index === turns.length - 1}
                 onAsk={ask}
+                activeId={activeId}
+                onCite={onCite}
               />
             </section>
           ))}

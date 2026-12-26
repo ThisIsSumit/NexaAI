@@ -1,8 +1,6 @@
 import type { LibraryFolder } from "./sidebar";
 
-// Placeholder content from the workspace design. The document pane still shows it, until the
-// viewer is built. The library is only used in tests.
-
+/** The library from the workspace design, for tests. */
 export const library: LibraryFolder[] = [
   {
     id: "f1",
@@ -21,30 +19,3 @@ export const library: LibraryFolder[] = [
     ],
   },
 ];
-
-export const openDocument = {
-  name: "Lease_Agreement.pdf",
-  location: "p. 4 · §7.2",
-  sections: [
-    {
-      title: "7. Termination",
-      clauses: [
-        { text: "7.1 The tenant shall pay rent on or before the fifth day of each month." },
-        {
-          text: "7.2 Either party may end this lease with sixty (60) days' written notice to the other.",
-          highlighted: true,
-        },
-        { text: "7.3 Notice must be delivered by email or registered post." },
-      ],
-    },
-    {
-      title: "9. Security deposit",
-      clauses: [
-        {
-          text: "9.1 If the tenant leaves before the term ends, the landlord may keep one month's rent from the deposit.",
-        },
-        { text: "9.2 The balance is returned within thirty days of handover." },
-      ],
-    },
-  ],
-};

@@ -93,6 +93,15 @@ Chat uses Gemini. Create a free key at https://aistudio.google.com/apikey and se
 
 Each question sends those passages to Google and the question to the embedding service. On Gemini's free tier, Google may use the data to improve its products.
 
+## Viewer
+
+Clicking a citation scrolls the document to the passage and marks it. Escape clears it. The code is in `apps/web/components/viewer`.
+
+- PDFs are drawn with react-pdf, and only the pages near the screen exist at any time. The viewer reads them from `GET /api/documents/[id]/file`, which checks access and supports partial downloads.
+- The quoted words are found through the character offsets saved with the citation. The worker and the viewer share `packages/shared/src/page-text.ts` for this, so `pdfjs-dist` must be the same version in both apps, and must match react-pdf.
+- DOCX, TXT and MD files show the text that was read from them, rebuilt from the chunks.
+- `pnpm dev` and `pnpm build` copy the files pdf.js needs to `apps/web/public/pdfjs`, which git ignores.
+
 ## Access rules
 
 - `apps/web/src/middleware.ts` requires a session for `/app` and every API route. The exceptions are `/api/auth/*` and `/api/health`.

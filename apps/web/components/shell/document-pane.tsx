@@ -1,41 +1,53 @@
-import { cx } from "../ui/cx";
-import { openDocument } from "./sample-data";
+"use client";
 
-export function DocumentPane({ inert }: { inert: boolean }) {
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import { locationOf } from "../chat/citation-pill";
+import type { Passage } from "../viewer/passage";
+import { TextView } from "../viewer/text-view";
+import { PageSkeleton } from "../viewer/viewer-error";
+
+// pdf.js needs the browser, and is large, so it only loads for PDFs.
+const PdfView = dynamic(() => import("../viewer/pdf-view"), {
+  ssr: false,
+  loading: () => (
+    <div className="px-7">
+      <PageSkeleton />
+    </div>
+  ),
+});
+
+interface DocumentPaneProps {
+  id: string;
+  name: string;
+  /** The text of a DOCX, TXT or MD file. Null for a PDF, which is shown as it is. */
+  text: string | null;
+  passage: Passage | null;
+  inert: boolean;
+}
+
+export function DocumentPane({ id, name, text, passage, inert }: DocumentPaneProps) {
+  const [page, setPage] = useState(1);
+  const cited = passage && locationOf(passage.citation);
+  // The clause belongs to the passage, so it goes away when the reader moves to another page.
+  const location = text !== null ? cited : passage?.citation.page === page ? cited : `p. ${page}`;
+
   return (
-    <main
-      inert={inert}
-      className="min-w-0 flex-1 overflow-y-auto bg-canvas px-7 pt-[26px] pb-7 max-md:hidden"
-    >
-      <div className="mx-auto max-w-[724px]">
-        <div className="flex justify-between gap-4 px-[22px] font-mono text-[12px]/5">
-          <h1 className="truncate font-mono text-faint">{openDocument.name}</h1>
-          <p className="shrink-0 text-accent-pale">{openDocument.location}</p>
+    <main inert={inert} className="flex min-w-0 flex-1 flex-col bg-canvas pt-[26px] max-md:hidden">
+      <div className="px-7 pb-3">
+        <div className="mx-auto flex max-w-[680px] justify-between gap-4 px-[22px] font-mono text-[12px]/5">
+          <h1 className="truncate font-mono text-faint">{name}</h1>
+          <p className="shrink-0 text-accent-pale">{location}</p>
         </div>
-        <article className="mt-3 rounded-[10px] bg-paper px-14 pt-[52px] pb-[42px] text-ink-soft shadow-[0_24px_60px_rgb(0_0_0/0.35)]">
-          {openDocument.sections.map((section) => (
-            <section key={section.title} className="mb-[31px] last:mb-0">
-              <h2 className="mb-[21px] text-[20px]/[28px] font-bold tracking-[0.01em] text-ink">
-                {section.title}
-              </h2>
-              {section.clauses.map((clause) => (
-                <p
-                  key={clause.text}
-                  className={cx(
-                    "mb-3.5 rounded-md px-2 py-1 text-[15px]/[26px] tracking-[0.01em] last:mb-0",
-                    "highlighted" in clause && "bg-highlight text-ink",
-                  )}
-                >
-                  {clause.text}
-                </p>
-              ))}
-            </section>
-          ))}
-        </article>
-        <p className="mt-6 text-center text-[13px] text-faint">
-          Sample text. The viewer for your own files is coming in a later phase.
-        </p>
       </div>
+      <p role="status" className="sr-only">
+        {passage && `Showing source ${passage.citation.n}. ${cited}`}
+      </p>
+      {text === null ? (
+        <PdfView url={`/api/documents/${id}/file`} passage={passage} onPage={setPage} />
+      ) : (
+        <TextView text={text} passage={passage} />
+      )}
     </main>
   );
 }

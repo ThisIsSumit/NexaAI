@@ -20,8 +20,17 @@ const citation: Citation = {
   quote: "Sixty days' written notice.",
 };
 const base = newTurn("k", "How long?");
-const render = (turn: Partial<Turn>) =>
-  renderToStaticMarkup(<Answer turn={{ ...base, ...turn }} live={false} latest onAsk={() => {}} />);
+const render = (turn: Partial<Turn>, activeId: string | null = null) =>
+  renderToStaticMarkup(
+    <Answer
+      turn={{ ...base, ...turn }}
+      live={false}
+      latest
+      onAsk={() => {}}
+      activeId={activeId}
+      onCite={() => {}}
+    />,
+  );
 
 describe("Answer", () => {
   it("shows pills with their source, Copy and follow-ups", () => {
@@ -36,6 +45,19 @@ describe("Answer", () => {
     expect(html).toContain("<strong>Sixty days</strong>");
     expect(html).toContain("Who may end it?");
     expect(html).toContain("Copy");
+  });
+
+  it("makes the active pill violet and mutes the others", () => {
+    const turn = {
+      state: "done" as const,
+      answer: "One [1]. Two [1].",
+      citations: [citation, citation],
+    };
+    const colours = (activeId: string | null) =>
+      [...render(turn, activeId).matchAll(/hover:bg-accent (bg-\w+)/g)].map((match) => match[1]);
+    expect(colours(null)).toEqual(["bg-accent", "bg-accent"]);
+    expect(colours("k:1")).toEqual(["bg-cite", "bg-accent"]);
+    expect(colours("other:0")).toEqual(["bg-cite", "bg-cite"]);
   });
 
   it("shows dots, the not-found card, the error card, and a warning without sources", () => {

@@ -1,7 +1,7 @@
 "use client";
 
-import { mayBecomeNotFound, NOT_FOUND } from "@nexa/shared";
-import { useMemo, useState } from "react";
+import { mayBecomeNotFound, NOT_FOUND, type Citation } from "@nexa/shared";
+import { useMemo } from "react";
 import { LogoMark } from "../logo";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -34,10 +34,12 @@ interface AnswerProps {
   live: boolean;
   latest: boolean;
   onAsk: (question: string) => void;
+  /** The pill whose passage is shown in the document, in any answer. */
+  activeId: string | null;
+  onCite: (id: string, citation: Citation) => void;
 }
 
-export function Answer({ turn, live, latest, onAsk }: AnswerProps) {
-  const [chosen, setChosen] = useState<number | null>(null);
+export function Answer({ turn, live, latest, onAsk, activeId, onCite }: AnswerProps) {
   const { content, citations } = useMemo(() => readAnswer(turn), [turn]);
   const { shown, behind } = useReveal(content, live);
   const writing = turn.state === "streaming" || behind;
@@ -75,12 +77,13 @@ export function Answer({ turn, live, latest, onAsk }: AnswerProps) {
             renderMarker={(index) => {
               const citation = citations[index];
               if (!citation) return null;
-              const tone = chosen === null ? "plain" : chosen === index ? "chosen" : "dimmed";
+              const id = `${turn.key}:${index}`;
+              const tone = activeId === null ? "plain" : activeId === id ? "chosen" : "dimmed";
               return (
                 <CitationPill
                   citation={citation}
                   tone={tone}
-                  onChoose={() => setChosen(chosen === index ? null : index)}
+                  onChoose={() => onCite(id, citation)}
                 />
               );
             }}

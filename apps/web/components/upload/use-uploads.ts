@@ -3,18 +3,17 @@
 import {
   apiErrorSchema,
   createDocumentSchema,
-  documentEventSchema,
   documentMimeFor,
   isFinished,
   uploadTargetSchema,
   type DocumentStatus,
 } from "@nexa/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useDocumentEvents } from "./use-document-events";
 
 const MAX_UPLOADS = 3;
 /** Browsers allow six connections per site over HTTP/1.1, and every stream holds one. */
 const MAX_STREAMS = 3;
-const RECONNECT_MS = 5_000;
 const OFFLINE = "The connection was lost. Check your internet and try again.";
 
 export interface UploadItem {
@@ -136,48 +135,15 @@ export function useUploads(initial: UploadItem[]) {
 
   // Later documents keep processing. Each gets a stream, and its current status, when one frees up.
   const watched = items
-    .filter((item) => item.id && item.status !== "uploading" && !isFinished(item.status))
-    .slice(0, MAX_STREAMS)
-    .map((item) => `${item.key} ${item.id}`)
-    .join(",");
-
-  const streams = useRef(new Map<string, () => void>());
-  useEffect(() => {
-    const open = streams.current;
-    const wanted = new Set(watched ? watched.split(",") : []);
-    for (const [entry, close] of open) if (!wanted.has(entry)) close();
-    for (const entry of wanted) if (!open.has(entry)) connect(entry);
-
-    function connect(entry: string) {
-      const [key, id] = entry.split(" ") as [string, string];
-      const source = new EventSource(`/api/documents/${id}/events`);
-      let timer: number | undefined;
-      open.set(entry, () => {
-        window.clearTimeout(timer);
-        source.close();
-        open.delete(entry);
-      });
-      source.onmessage = (message: MessageEvent<string>) => {
-        const event = documentEventSchema.parse(JSON.parse(message.data));
-        // Stop before the server closes the stream, or the browser would reconnect.
-        if (isFinished(event.status)) source.close();
-        patch(key, { ...event, retry: event.status === "failed" ? "processing" : undefined });
-      };
-      source.onerror = () => {
-        // The browser reconnects by itself, except after an error response.
-        if (source.readyState !== EventSource.CLOSED) return;
-        timer = window.setTimeout(() => {
-          open.delete(entry);
-          connect(entry);
-        }, RECONNECT_MS);
-      };
-    }
-  }, [watched, patch]);
-
-  useEffect(() => {
-    const open = streams.current;
-    return () => open.forEach((close) => close());
-  }, []);
+    .filter((item) => item.status !== "uploading" && !isFinished(item.status))
+    .flatMap(({ id }) => id ?? [])
+    .slice(0, MAX_STREAMS);
+  useDocumentEvents(watched, (id, event) => {
+    const retry = event.status === "failed" ? ("processing" as const) : undefined;
+    setItems((current) =>
+      current.map((item) => (item.id === id ? { ...item, ...event, retry } : item)),
+    );
+  });
 
   return { items, add, retry, dismiss };
 }

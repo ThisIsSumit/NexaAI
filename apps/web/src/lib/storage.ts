@@ -1,4 +1,10 @@
-import { HeadObjectCommand, NotFound, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  GetObjectCommand,
+  HeadObjectCommand,
+  NotFound,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { parseEnv, s3ClientConfig, storageEnvSchema } from "@nexa/shared";
 
@@ -32,6 +38,14 @@ export function createUploadUrl({ storageKey, mime, sizeBytes }: UploadObject) {
   return getSignedUrl(client, command, {
     expiresIn: UPLOAD_URL_SECONDS,
     signableHeaders: new Set(["host", "content-type", "content-length"]),
+  });
+}
+
+/** Reads a file, or the part named by an HTTP Range header. */
+export function readObject(storageKey: string, range: string | undefined, signal: AbortSignal) {
+  const { client, bucket } = getStorage();
+  return client.send(new GetObjectCommand({ Bucket: bucket, Key: storageKey, Range: range }), {
+    abortSignal: signal,
   });
 }
 

@@ -7,5 +7,6 @@ export * from "./embeddings";
 export * from "./env";
 export * from "./health";
 export * from "./jobs";
+export * from "./page-text";
 export * from "./search";
 export * from "./uploads";

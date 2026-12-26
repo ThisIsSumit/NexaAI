@@ -1,12 +1,4 @@
-import type { ChunkBbox } from "@nexa/shared";
-
-export type Rect = Omit<ChunkBbox[number], "page">;
-
-/** Where a run of characters sits on its page, as fractions of the page size. */
-export interface TextSpan extends Rect {
-  start: number;
-  end: number;
-}
+import type { TextSpan } from "@nexa/shared";
 
 export interface ParsedPage {
   /** Starts at 1. Null for formats without pages. */

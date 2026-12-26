@@ -1,6 +1,6 @@
 "use client";
 
-import type { DocumentStatus } from "@nexa/shared";
+import { isFinished, type DocumentStatus } from "@nexa/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { cx } from "../ui/cx";
@@ -8,12 +8,16 @@ import { IconButton } from "../ui/icon-button";
 import { FileIcon, PlusIcon, SidebarIcon } from "../ui/icons";
 import { pillStatus, StatusPill } from "../ui/status-pill";
 import { Tooltip } from "../ui/tooltip";
+import { useDocumentEvents } from "../upload/use-document-events";
 
 export interface LibraryFolder {
   id: string;
   name: string;
   documents: { id: string; name: string; status: DocumentStatus }[];
 }
+
+/** Leaves connections free for the viewer and the chat. Browsers allow six per site. */
+const MAX_STREAMS = 2;
 
 interface SidebarProps {
   library: LibraryFolder[];
@@ -23,6 +27,16 @@ interface SidebarProps {
 
 export function Sidebar({ library, currentId, inert }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [live, setLive] = useState<Record<string, DocumentStatus>>({});
+  const statusOf = ({ id, status }: LibraryFolder["documents"][number]) => live[id] ?? status;
+  const processing = library
+    .flatMap(({ documents }) => documents)
+    .filter((document) => !isFinished(statusOf(document)));
+  useDocumentEvents(
+    processing.slice(0, MAX_STREAMS).map(({ id }) => id),
+    (id, { status }) => setLive((old) => ({ ...old, [id]: status })),
+  );
+
   // Text stays in the page when collapsed, so screen readers still get every file name.
   const fade = cx("transition-opacity duration-150", collapsed && "opacity-0");
 
@@ -60,7 +74,7 @@ export function Sidebar({ library, currentId, inert }: SidebarProps) {
             <ul>
               {folder.documents.map((document) => {
                 const current = document.id === currentId;
-                const status = pillStatus[document.status];
+                const status = pillStatus[statusOf(document)];
                 return (
                   <li key={document.id}>
                     <Tooltip text={document.name} disabled={!collapsed} className="w-full">

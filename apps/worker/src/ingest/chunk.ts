@@ -1,6 +1,6 @@
-import type { ChunkBbox } from "@nexa/shared";
+import { locate, type ChunkBbox } from "@nexa/shared";
 import { countTokens } from "./tokens";
-import type { ParsedPage, Rect, TextSpan } from "./types";
+import type { ParsedPage } from "./types";
 
 export const CHUNK_TOKENS = 500;
 export const OVERLAP_TOKENS = 80;
@@ -47,36 +47,6 @@ function splitWords(text: string): Word[] {
     }
   }
   return words;
-}
-
-/** Finds the rectangles behind a range of characters, joining neighbours on the same line. */
-export function locate(spans: TextSpan[], start: number, end: number): Rect[] {
-  const rects: Rect[] = [];
-  for (const span of spans) {
-    if (span.end <= start || span.start >= end) continue;
-    const length = span.end - span.start;
-    const from = Math.max(0, start - span.start) / length;
-    const to = Math.min(length, end - span.start) / length;
-    const rect = {
-      x: span.x + span.width * from,
-      y: span.y,
-      width: span.width * (to - from),
-      height: span.height,
-    };
-    const last = rects.at(-1);
-    const sameLine = last && Math.abs(last.y - rect.y) < rect.height / 2;
-    const gap = last ? rect.x - (last.x + last.width) : Infinity;
-    if (last && sameLine && gap > -0.01 && gap < 0.03) {
-      const right = Math.max(last.x + last.width, rect.x + rect.width);
-      const bottom = Math.max(last.y + last.height, rect.y + rect.height);
-      last.y = Math.min(last.y, rect.y);
-      last.width = right - last.x;
-      last.height = bottom - last.y;
-    } else {
-      rects.push(rect);
-    }
-  }
-  return rects;
 }
 
 /** Splits each page separately, so a chunk never crosses a page. */

@@ -1,8 +1,8 @@
-import { documentTypes, MAX_DOCUMENT_PAGES, type DocumentMime } from "@nexa/shared";
+import { documentTypes, MAX_DOCUMENT_PAGES, readPageText, type DocumentMime } from "@nexa/shared";
 import mammoth from "mammoth";
-import { getDocument, Util, VerbosityLevel } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, VerbosityLevel } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { IngestError } from "./errors";
-import type { ParsedDocument, ParsedPage, TextSpan } from "./types";
+import type { ParsedDocument, ParsedPage } from "./types";
 
 /** Formats without pages get an equivalent limit, using a dense page of text. */
 const MAX_CHARS = MAX_DOCUMENT_PAGES * 4_000;
@@ -10,37 +10,6 @@ const TOO_LONG = `This document is too long. The limit is ${MAX_DOCUMENT_PAGES} 
 
 /** Postgres cannot store null characters. Swapping one for a space keeps every offset right. */
 const withoutNulls = (text: string) => text.replaceAll("\0", " ");
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-
-type Viewport = { transform: number[]; width: number; height: number };
-type TextItem = { str: string; transform: number[]; width: number; height: number };
-
-/** Boxes one piece of text. Handles rotated text and pages by boxing all four corners. */
-function boxFor(item: TextItem, viewport: Viewport): Omit<TextSpan, "start" | "end"> | null {
-  const [a, b, c, d, x, y] = Util.transform(viewport.transform, item.transform) as [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-  ];
-  const along = Math.hypot(a, b);
-  const up = Math.hypot(c, d);
-  if (!along || !up || !item.width) return null;
-  const right = [(a / along) * item.width, (b / along) * item.width] as const;
-  // The origin is on the baseline. Letters like "g" hang about a fifth of their size below it.
-  const top = [c * 0.85, d * 0.85] as const;
-  const bottom = [c * -0.2, d * -0.2] as const;
-  const xs = [top, bottom].flatMap((edge) => [x + edge[0], x + edge[0] + right[0]]);
-  const ys = [top, bottom].flatMap((edge) => [y + edge[1], y + edge[1] + right[1]]);
-  const left = clamp(Math.min(...xs) / viewport.width);
-  const upper = clamp(Math.min(...ys) / viewport.height);
-  const width = clamp(Math.max(...xs) / viewport.width) - left;
-  const height = clamp(Math.max(...ys) / viewport.height) - upper;
-  return width > 0 && height > 0 ? { x: left, y: upper, width, height } : null;
-}
 
 async function parsePdf(data: Uint8Array): Promise<ParsedDocument> {
   const task = getDocument({ data, verbosity: VerbosityLevel.ERRORS, disableFontFace: true });
@@ -57,19 +26,8 @@ async function parsePdf(data: Uint8Array): Promise<ParsedDocument> {
     const pages: ParsedPage[] = [];
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const page = await pdf.getPage(number);
-      const viewport = page.getViewport({ scale: 1 }) as Viewport;
       const { items } = await page.getTextContent();
-      let text = "";
-      const spans: TextSpan[] = [];
-      for (const item of items) {
-        if (!("str" in item)) continue;
-        const start = text.length;
-        text += withoutNulls(item.str);
-        const box = item.str.trim() ? boxFor(item, viewport) : null;
-        if (box) spans.push({ start, end: text.length, ...box });
-        if (item.hasEOL) text += "\n";
-      }
-      pages.push({ page: number, text, spans });
+      pages.push({ page: number, ...readPageText(items, page.getViewport({ scale: 1 })) });
       page.cleanup();
     }
     return { pages, pageCount: pdf.numPages };
