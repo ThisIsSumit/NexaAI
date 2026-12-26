@@ -4,6 +4,7 @@ import {
   cosineDistance,
   desc,
   eq,
+  exists,
   getTableColumns,
   inArray,
   isNotNull,
@@ -210,6 +211,28 @@ export function forWorkspace(db: Database, workspaceId: string) {
         .orderBy(desc(conversations.createdAt)),
 
     getConversation,
+
+    /** The conversation to reopen with a document: the newest one that has messages. */
+    async getLatestConversation(documentId: string) {
+      const [conversation] = await db
+        .select(getTableColumns(conversations))
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.workspaceId, workspaceId),
+            eq(conversations.documentId, documentId),
+            exists(
+              db
+                .select({ id: messages.id })
+                .from(messages)
+                .where(eq(messages.conversationId, conversations.id)),
+            ),
+          ),
+        )
+        .orderBy(desc(conversations.createdAt))
+        .limit(1);
+      return conversation ?? null;
+    },
 
     async createConversation({ title, documentId }: { title: string; documentId?: string }) {
       if (documentId && !(await getDocument(documentId))) throw new NotFoundError("Document");

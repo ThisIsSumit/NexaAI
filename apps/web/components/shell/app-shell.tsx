@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ConversationProps } from "../chat/conversation";
 import { ChatPane } from "./chat-pane";
 import { DocumentPane } from "./document-pane";
 import { Sidebar, type LibraryFolder } from "./sidebar";
@@ -11,9 +12,10 @@ interface AppShellProps {
   signOut: () => Promise<void>;
   library: LibraryFolder[];
   current: CurrentDocument;
+  chat: Pick<ConversationProps, "conversationId" | "messages">;
 }
 
-export function AppShell({ user, signOut, library, current }: AppShellProps) {
+export function AppShell({ user, signOut, library, current, chat }: AppShellProps) {
   // Only matters from 768 to 1023 px, where the chat slides over the document.
   const [chatOpen, setChatOpen] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
@@ -57,7 +59,12 @@ export function AppShell({ user, signOut, library, current }: AppShellProps) {
             className="fixed inset-0 z-10 bg-black/50 max-md:hidden lg:hidden"
           />
         )}
-        <ChatPane open={chatOpen} onClose={closeChat} closeButtonRef={closeButton} />
+        <ChatPane
+          conversation={{ documentId: current.id, documentName: current.name, ...chat }}
+          open={chatOpen}
+          onClose={closeChat}
+          closeButtonRef={closeButton}
+        />
       </div>
     </div>
   );

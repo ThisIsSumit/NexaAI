@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { cx } from "./cx";
+import { placeNear } from "./place-near";
 
 interface TooltipProps {
   /** Repeats the control's accessible name, so it is hidden from screen readers. */
@@ -19,13 +20,7 @@ export function Tooltip({ text, disabled = false, className, children }: Tooltip
   function show() {
     if (disabled || !anchor.current || !tip.current) return;
     tip.current.showPopover();
-    const target = anchor.current.getBoundingClientRect();
-    const { offsetWidth: width, offsetHeight: height } = tip.current;
-    const left = target.left + target.width / 2 - width / 2;
-    const below = target.bottom + 6;
-    const top = below + height > window.innerHeight ? target.top - height - 6 : below;
-    tip.current.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
-    tip.current.style.top = `${top}px`;
+    placeNear(anchor.current, tip.current);
   }
 
   const hide = () => tip.current?.hidePopover();

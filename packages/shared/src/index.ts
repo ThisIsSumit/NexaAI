@@ -1,4 +1,6 @@
 export * from "./auth";
+export * from "./chat";
+export * from "./citations";
 export * from "./conversations";
 export * from "./documents";
 export * from "./embeddings";

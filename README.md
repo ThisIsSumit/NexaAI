@@ -56,7 +56,9 @@ Embeddings come from MongoDB's Voyage AI, which includes 200 million free tokens
 2. Create a key and leave the cloud provider and geography on "any".
 3. Set `EMBEDDING_API_KEY` in `.env` and restart the worker.
 
-Without a payment method, the service allows 3 requests and 10,000 tokens a minute, so the worker paces itself and a 30-page document takes a few minutes. Adding a payment method raises the limits and keeps the free tokens. Then set `EMBEDDING_REQUESTS_PER_MINUTE=2000` and `EMBEDDING_TOKENS_PER_MINUTE=8000000`.
+A key from voyageai.com works too. For that, also set `EMBEDDING_API_URL=https://api.voyageai.com/v1`.
+
+Without a payment method, the service allows 3 requests and 10,000 tokens a minute. It refuses single requests well below that, so the worker aims for 7,000 and a 30-page document takes about 6 minutes. Adding a payment method raises the limits and keeps the free tokens. Then set `EMBEDDING_REQUESTS_PER_MINUTE=2000` and `EMBEDDING_TOKENS_PER_MINUTE=8000000`.
 
 Processing a document sends its text to MongoDB, which can use it to improve its models. You can manage that in your MongoDB organization settings.
 
@@ -78,6 +80,18 @@ http://localhost:3000/api/debug/search?q=how much notice must the tenant give
 ```
 
 Add `&k=20` for more results, or `&documentId=...` to search one document. The route answers 404 outside development.
+
+## Chat
+
+Chat uses Gemini. Create a free key at https://aistudio.google.com/apikey and set `LLM_API_KEY` in `.env`. `CHAT_MODEL` is optional.
+
+`POST /api/chat` takes `{ question, documentId, conversationId? }` and streams the events in `packages/shared/src/chat.ts`:
+
+1. It counts the question against the limit of 30 per user in 10 minutes, then runs the search on that document.
+2. Gemini gets the numbered passages and the last 6 messages, and may answer only from the passages.
+3. When the answer ends, or the user presses Stop, markers without a matching passage are removed. The question and answer are saved with one citation per marker. Quotes are copied from the document, never written by the model.
+
+Each question sends those passages to Google and the question to the embedding service. On Gemini's free tier, Google may use the data to improve its products.
 
 ## Access rules
 

@@ -22,12 +22,24 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   if (!folder || !document) notFound();
   if (document.status !== "ready") redirect("/app/upload");
 
+  const conversation = await context.data.getLatestConversation(document.id);
+  const messages = conversation ? await context.data.listMessages(conversation.id) : [];
+
   const email = context.user.email ?? "";
   return (
     <AppShell
       user={{ name: context.user.name || email, email }}
       signOut={signOutAction}
       library={library}
+      chat={{
+        conversationId: conversation?.id ?? null,
+        messages: messages.map(({ id, role, content, citations }) => ({
+          id,
+          role,
+          content,
+          citations,
+        })),
+      }}
       current={{ id: document.id, name: document.name, folder: folder.name }}
     />
   );

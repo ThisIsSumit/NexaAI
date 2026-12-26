@@ -10,6 +10,7 @@ describe("AppShell", () => {
       user={{ name: "Demo User", email: "demo@example.com" }}
       signOut={() => Promise.resolve()}
       library={library}
+      chat={{ conversationId: null, messages: [] }}
       current={{ id: "d1", name: "Lease_Agreement.pdf", folder: "Lease & housing" }}
     />,
   );

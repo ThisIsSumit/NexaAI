@@ -79,3 +79,9 @@ export const CheckIcon = (props: IconProps) => (
     <path d="m3 8.5 3.5 3.5L13 4.5" />
   </Icon>
 );
+
+export const StopIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
+  </Icon>
+);

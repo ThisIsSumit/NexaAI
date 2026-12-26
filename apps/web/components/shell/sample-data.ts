@@ -1,7 +1,7 @@
 import type { LibraryFolder } from "./sidebar";
 
-// Placeholder content from the workspace design. The document and chat panes still show it, until
-// the viewer and chat are built. The library is only used in tests.
+// Placeholder content from the workspace design. The document pane still shows it, until the
+// viewer is built. The library is only used in tests.
 
 export const library: LibraryFolder[] = [
   {
@@ -48,9 +48,3 @@ export const openDocument = {
     },
   ],
 };
-
-export const followUps = [
-  "Can the rent go up during the lease?",
-  "Summarize clause 7 in one line",
-  "What counts as written notice?",
-];

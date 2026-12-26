@@ -1,6 +1,6 @@
 import { questionSchema, searchOptionsSchema } from "@nexa/shared";
 import { errorResponse, withWorkspace } from "@/lib/api";
-import { RetrievalError, search } from "@/lib/retrieval";
+import { search } from "@/lib/retrieval";
 
 const querySchema = searchOptionsSchema.extend({ q: questionSchema });
 
@@ -14,15 +14,9 @@ export async function GET(request: Request) {
       k: params.get("k") ?? undefined,
       documentIds: params.has("documentId") ? params.getAll("documentId") : undefined,
     });
-    try {
-      const started = performance.now();
-      const results = await search(workspace.id, q, options);
-      const tookMs = Math.round(performance.now() - started);
-      return Response.json({ question: q, tookMs, results });
-    } catch (error) {
-      if (!(error instanceof RetrievalError)) throw error;
-      console.error("Search failed:", error.message, error.cause ?? "");
-      return errorResponse(503, error.message);
-    }
+    const started = performance.now();
+    const results = await search(workspace.id, q, options);
+    const tookMs = Math.round(performance.now() - started);
+    return Response.json({ question: q, tookMs, results });
   });
 }

@@ -65,6 +65,7 @@ describe("forWorkspace", () => {
     expect(await alice.searchByVector(embedding, inDocument)).toHaveLength(1);
     expect(await alice.searchByKeyword("written notice", inDocument)).toHaveLength(1);
     expect(await alice.listConversations()).toHaveLength(1);
+    expect(await alice.getLatestConversation(document.id)).toEqual(conversation);
     expect(await alice.listMessages(conversation.id)).toHaveLength(1);
 
     // Bob sees none of it, even with the exact ids.
@@ -78,6 +79,7 @@ describe("forWorkspace", () => {
     }
     expect(await bob.listConversations()).toEqual([]);
     expect(await bob.getConversation(conversation.id)).toBeNull();
+    expect(await bob.getLatestConversation(document.id)).toBeNull();
     expect(await bob.listMessages(conversation.id)).toEqual([]);
 
     // Bob cannot attach anything to it either.

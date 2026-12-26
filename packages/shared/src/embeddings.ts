@@ -13,9 +13,12 @@ export const embeddingEnvSchema = z.object({
   EMBEDDING_API_URL: z.url().default("https://ai.mongodb.com/v1"),
   /** May be blank, in which case documents fail with a clear message. */
   EMBEDDING_API_KEY: z.string().default(""),
-  /** The defaults are the limits for accounts without a payment method. */
+  /**
+   * The defaults suit accounts without a payment method. Their stated limit is 10,000 tokens a
+   * minute, but in practice requests of about 8,600 are refused and 6,500 accepted.
+   */
   EMBEDDING_REQUESTS_PER_MINUTE: z.coerce.number().int().min(1).default(3),
-  EMBEDDING_TOKENS_PER_MINUTE: z.coerce.number().int().min(1_000).default(10_000),
+  EMBEDDING_TOKENS_PER_MINUTE: z.coerce.number().int().min(1_000).default(7_000),
 });
 
 export interface EmbeddingService {
