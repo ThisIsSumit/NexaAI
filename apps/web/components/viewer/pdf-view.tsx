@@ -4,6 +4,7 @@ import { locate, readPageText, type Citation, type Rect } from "@nexa/shared";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs, type DocumentProps } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
+import { cx } from "../ui/cx";
 import { glide } from "./glide";
 import { keepPlace, layOut, visiblePages, type PageLayout, type PageSize } from "./layout";
 import { RESTING_PLACE, strokeStyle, type Passage } from "./passage";
@@ -44,20 +45,25 @@ async function findRects(pdf: Pdf, { page, charStart, charEnd, quote, bbox }: Ci
 }
 
 function Highlight({ rects, animate }: { rects: Rect[]; animate: boolean }) {
-  return rects.map(({ x, y, width, height }, index) => (
-    <span
-      key={index}
-      data-highlight
-      style={{
-        left: `calc(${x * 100}% - 4px)`,
-        top: `calc(${y * 100}% - 3px)`,
-        width: `calc(${width * 100}% + 8px)`,
-        height: `calc(${height * 100}% + 6px)`,
-        ...(animate && strokeStyle(index, rects.length)),
-      }}
-      className={`pointer-events-none absolute rounded-[4px] marker mix-blend-multiply ${animate ? "animate-marker" : ""}`}
-    />
-  ));
+  return (
+    // Blended as one layer, so lines that touch do not leave a darker band where they overlap.
+    <div className="pointer-events-none absolute inset-0 mix-blend-multiply">
+      {rects.map(({ x, y, width, height }, index) => (
+        <span
+          key={index}
+          data-highlight
+          style={{
+            left: `calc(${x * 100}% - 4px)`,
+            top: `calc(${y * 100}% - 3px)`,
+            width: `calc(${width * 100}% + 8px)`,
+            height: `calc(${height * 100}% + 6px)`,
+            ...(animate && strokeStyle(index, rects.length)),
+          }}
+          className={cx("absolute rounded-[4px] marker", animate && "animate-marker")}
+        />
+      ))}
+    </div>
+  );
 }
 
 interface PageCardProps {
