@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "../ui/button";
 
 export interface ShellUser {
@@ -49,11 +50,20 @@ export function AccountMenu({ user, signOut }: AccountMenuProps) {
         ) : (
           <p className="truncate px-2 pt-1 pb-3 text-[13px] text-muted">{user.email}</p>
         )}
-        <form action={signOut}>
-          <Button type="submit" variant="outline" size="sm" className="w-full">
-            {user.demo ? "Sign in" : "Sign out"}
-          </Button>
-        </form>
+        {user.demo ? (
+          <Link
+            href="/signin?callbackUrl=%2Fapp"
+            className="flex h-8 w-full cursor-pointer items-center justify-center rounded-lg border border-border px-2.5 text-[13px] text-muted transition-colors duration-150 hover:bg-surface hover:text-text max-md:h-11"
+          >
+            Sign in
+          </Link>
+        ) : (
+          <form action={signOut}>
+            <Button type="submit" variant="outline" size="sm" className="w-full">
+              Sign out
+            </Button>
+          </form>
+        )}
       </div>
     </>
   );

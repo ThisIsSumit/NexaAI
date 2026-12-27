@@ -34,6 +34,26 @@ export const limits = {
     seconds: HOUR,
     message: "You've processed 60 files in an hour, which is the limit.",
   },
+  /** For each visitor. */
+  signIns: {
+    name: "sign-ins",
+    max: 30,
+    seconds: TEN_MINUTES,
+    message: "Too many tries.",
+  },
+  /** For each account, whoever is trying. */
+  signInsPerAccount: {
+    name: "sign-ins-account",
+    max: 10,
+    seconds: TEN_MINUTES,
+    message: "Too many tries for this account.",
+  },
+  signUps: {
+    name: "sign-ups",
+    max: 10,
+    seconds: HOUR,
+    message: "Too many new accounts from here.",
+  },
   /** For each visitor of the public demo. */
   demoQuestions: {
     name: "demo-questions",

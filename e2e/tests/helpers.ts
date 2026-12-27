@@ -1,33 +1,25 @@
 import { expect, type Page } from "@playwright/test";
-import { z } from "zod";
-import { mailURL } from "../env";
-
-const searchSchema = z.object({ messages: z.array(z.object({ ID: z.string() })) });
-const messageSchema = z.object({ Text: z.string() });
+import { PASSWORD } from "../env";
 
 export const newEmail = (name: string) => `${name}-${Date.now()}@e2e.test`;
 
-/** The sign-in link from the newest email to this address. */
-async function readLink(email: string) {
-  const query = new URLSearchParams({ query: `to:"${email}"` });
-  let link: string | undefined;
-  await expect(async () => {
-    const found = await fetch(`${mailURL}/api/v1/search?${query}`);
-    const [message] = searchSchema.parse(await found.json()).messages;
-    expect(message, "no email yet").toBeDefined();
-    const response = await fetch(`${mailURL}/api/v1/message/${message!.ID}`);
-    link = /https?:\/\/\S+/.exec(messageSchema.parse(await response.json()).Text)?.[0];
-    expect(link).toBeDefined();
-  }).toPass({ timeout: 15_000 });
-  return link!;
+async function submit(page: Page, email: string, button: string) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: button }).click();
+}
+
+export async function signUp(page: Page, email: string) {
+  await page.goto("/signin?callbackUrl=/app/upload");
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await submit(page, email, "Create account");
+  await expect(page).toHaveURL(/\/app\/upload$/);
 }
 
 export async function signIn(page: Page, email: string, callbackUrl = "/app") {
   await page.goto(`/signin?callbackUrl=${callbackUrl}`);
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a link" }).click();
-  await expect(page).toHaveURL(/check-email/);
-  await page.goto(await readLink(email));
+  await submit(page, email, "Sign in");
 }
 
 /** Asks, opens the first citation, and checks that its words are marked and on the screen. */

@@ -26,7 +26,7 @@ const { db, pool, s3, bucket, download, embed } = connectServices();
 async function findOrCreateWorkspace() {
   const existing = await getDemoWorkspace(db);
   if (existing) return existing;
-  // Nobody can receive email at this address, so nobody can sign in as the owner.
+  // It has no password, and sign-up refuses .invalid addresses, so nobody can sign in as the owner.
   const owner = await createUserWithWorkspace(
     db,
     { email: "public-demo@nexa.invalid", name: "Demo" },

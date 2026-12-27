@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authEnvSchema, callbackUrlSchema } from "./auth";
+import { authEnvSchema, callbackUrlSchema, signUpSchema } from "./auth";
 import { parseEnv } from "./env";
 
 describe("callbackUrlSchema", () => {
@@ -13,12 +13,27 @@ describe("callbackUrlSchema", () => {
   );
 });
 
+describe("signUpSchema", () => {
+  const password = "long enough";
+
+  it("treats the same address in other capitals as one account", () => {
+    expect(signUpSchema.parse({ email: " Me@Nexa.Test ", password }).email).toBe("me@nexa.test");
+  });
+
+  it.each([
+    { email: "nope", password },
+    { email: "public-demo@nexa.invalid", password },
+    { email: "me@nexa.test", password: "short" },
+    { email: "me@nexa.test", password: "x".repeat(201) },
+  ])("refuses $email with a password of $password.length characters", (input) =>
+    expect(signUpSchema.safeParse(input).success).toBe(false),
+  );
+});
+
 describe("authEnvSchema", () => {
   const env = {
     AUTH_SECRET: "x".repeat(32),
     AUTH_URL: "http://localhost:3000",
-    EMAIL_SERVER: "smtp://localhost:1025",
-    EMAIL_FROM: "Nexa <login@nexa.local>",
   };
 
   it("treats blank Google credentials as not configured", () => {

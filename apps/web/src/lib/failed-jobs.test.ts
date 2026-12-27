@@ -10,14 +10,17 @@ afterEach(() => {
 });
 
 it("lets in only the people in ADMIN_EMAILS", () => {
+  const check = (email: string | null) => isAdmin({ email, verified: true });
   vi.stubEnv("ADMIN_EMAILS", "");
-  expect([isAdmin("a@nexa.test"), isAdmin(""), isAdmin(null)]).toEqual([false, false, false]);
+  expect([check("a@nexa.test"), check(""), check(null), isAdmin(null)]).not.toContain(true);
   vi.stubEnv("ADMIN_EMAILS", "A@nexa.test, b@nexa.test");
-  expect([isAdmin("a@nexa.test"), isAdmin("B@nexa.test"), isAdmin("c@nexa.test")]).toEqual([
-    true,
-    true,
-    false,
-  ]);
+  expect(["a@nexa.test", "B@nexa.test", "c@nexa.test"].map(check)).toEqual([true, true, false]);
+});
+
+it("keeps out someone who only signed up with an admin's address", () => {
+  vi.stubEnv("ADMIN_EMAILS", "a@nexa.test");
+  expect(isAdmin({ email: "a@nexa.test", verified: false })).toBe(false);
+  expect(isAdmin({ email: "a@nexa.test" })).toBe(false);
 });
 
 it("lists what an operator needs", async () => {

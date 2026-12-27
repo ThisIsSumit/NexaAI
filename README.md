@@ -79,9 +79,9 @@ You need Node.js 22.13 or later, pnpm 10 and Docker.
 ```bash
 pnpm install
 cp .env.example .env   # then set AUTH_SECRET, see the comment in the file
-pnpm infra:up          # Postgres, Redis, MinIO and Mailpit
+pnpm infra:up          # Postgres, Redis and MinIO
 pnpm db:migrate
-pnpm db:seed           # optional: demo@example.com with a "Demo workspace"
+pnpm db:seed           # optional: demo@example.com, prints its password
 pnpm db:seed:demo      # optional: the public demo, needs EMBEDDING_API_KEY
 pnpm dev               # web and worker
 ```
@@ -90,7 +90,6 @@ If `pnpm db:migrate` cannot connect, wait a few seconds for Postgres to finish s
 
 - App: http://localhost:3000
 - Health: http://localhost:3000/api/health returns 200 when Postgres and Redis are up, and 503 otherwise
-- Email inbox: http://localhost:8025 catches every email sent locally
 - MinIO console: http://localhost:9001 (log in with the `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` values)
 
 With `pnpm dev` running, check the worker by sending it a job:
@@ -103,7 +102,15 @@ Postgres uses host port 5433 so it does not clash with one already on 5432. To c
 
 ## Signing in
 
-Go to http://localhost:3000/app, enter any email address, and open the link that arrives at http://localhost:8025. To use the seeded data, sign in as `demo@example.com`. The first sign-in creates the user and their workspace together.
+Go to http://localhost:3000/signup and choose an email and a password. That creates the user and their workspace together. Nexa sends no email, so nothing proves that an address belongs to the person who signed up with it, and there is no "forgot password" link. Instead, whoever runs the app can set a password:
+
+```bash
+pnpm auth:set-password you@example.com
+```
+
+This works for new and existing accounts, including those made with the older email links. It also signs the account out everywhere, and confirms the address, which `ADMIN_EMAILS` requires.
+
+Passwords are stored as scrypt hashes in their own table. Each account allows 10 tries in 10 minutes, whoever is trying.
 
 To enable Google, create an OAuth client at https://console.cloud.google.com/apis/credentials with the redirect URI `http://localhost:3000/api/auth/callback/google`, then set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`.
 
@@ -172,7 +179,6 @@ To try it on an Android phone, turn on USB debugging, connect the phone, and run
 ```bash
 adb reverse tcp:3000 tcp:3000   # the app
 adb reverse tcp:9000 tcp:9000   # uploads
-adb reverse tcp:8025 tcp:8025   # sign-in emails
 ```
 
 With `pnpm dev` running, open http://localhost:3000/app in Chrome on the phone.
@@ -187,7 +193,7 @@ The public page at `/` lives in `apps/web/components/landing`. It is static, and
 - Pages and API routes read data with `getWorkspaceContext().data`, which limits every query to the signed-in user's workspace. ESLint stops the web app from importing the tables directly.
 - To add a query, add it to `packages/db/src/workspace.ts` and cover it in the isolation test. If it changes something, wrap it in `write()`.
 - `apps/web/src/app/api/routes.test.ts` calls every API route as the owner, as another user, signed out and as a demo visitor. It fails when a route is added without a case.
-- `apps/web/src/lib/rate-limit.ts` holds the limits: 30 questions in 10 minutes, 40 new files an hour, and 60 processing runs an hour.
+- `apps/web/src/lib/rate-limit.ts` holds the limits: 30 questions in 10 minutes, 40 new files an hour, and 60 processing runs an hour. It also limits sign-in tries and new accounts.
 - `pnpm check:client` fails when a secret is in the code sent to browsers. Run it after `pnpm build`.
 
 ## Public demo
@@ -201,7 +207,7 @@ The public page at `/` lives in `apps/web/components/landing`. It is static, and
 ## Watching the worker
 
 - The worker writes one JSON object per line: each job's start, status changes, duration and result, with the document's id. File names and text are never logged.
-- `/app/admin/jobs` lists failed jobs with their reasons, and can retry them. Set `ADMIN_EMAILS` to the addresses that may open it. Everyone else gets a 404.
+- `/app/admin/jobs` lists failed jobs with their reasons, and can retry them. Set `ADMIN_EMAILS` to the addresses that may open it, and run `pnpm auth:set-password` for each one, because anyone could sign up with an address. Everyone else gets a 404.
 - Set `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` to send unexpected errors to Sentry. Requests, cookies, addresses and database values are removed first. Problems with a user's file are logged, but not sent.
 
 ## Checks
@@ -213,7 +219,7 @@ pnpm typecheck
 pnpm test
 ```
 
-The end-to-end tests sign in, upload a PDF, ask, and check that the cited words are highlighted. They need `pnpm infra:up`, and use their own database and stand-ins for the AI services:
+The end-to-end tests sign up, upload a PDF, ask, and check that the cited words are highlighted. They need `pnpm infra:up`, and use their own database and stand-ins for the AI services:
 
 ```bash
 pnpm --filter @nexa/e2e exec playwright install chromium   # once
@@ -252,7 +258,6 @@ Create the services first, then the settings, then turn on the workflow.
   ]
   ```
 
-- **Email**: any SMTP service, such as Resend, for the sign-in links.
 - **Sentry**: one project is enough. Its DSN goes in both Sentry settings.
 - **Vercel**: import the repository and set the root directory to `apps/web`. Choose a region near the database. `vercel.json` turns off Vercel's own deployments, because GitHub Actions makes them.
 - **Railway**: create a project with an empty service named `worker`. `railway.json` points it to `apps/worker/Dockerfile`. The same Dockerfile works as a background worker on Render.
@@ -270,9 +275,8 @@ Create the services first, then the settings, then turn on the workflow.
 | `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE` |     | ✓      | Your account's limits                                 |
 | `LLM_API_KEY`                                                  | ✓   |        | Gemini key. `CHAT_MODEL` is optional                  |
 | `AUTH_SECRET`, `AUTH_URL`                                      | ✓   |        | A **new** secret, and the app's public address        |
-| `EMAIL_SERVER`, `EMAIL_FROM`                                   | ✓   |        | From the email service                                |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                         | ✓   |        | Optional. Add the redirect URI for the public address |
-| `ADMIN_EMAILS`                                                 | ✓   |        | Your own address                                      |
+| `ADMIN_EMAILS`                                                 | ✓   |        | Your own address. Then run `pnpm auth:set-password`   |
 | `SENTRY_DSN`                                                   | ✓   | ✓      | Optional                                              |
 | `NEXT_PUBLIC_SENTRY_DSN`                                       | ✓   |        | Optional                                              |
 

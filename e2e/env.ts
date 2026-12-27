@@ -7,8 +7,8 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 export const WEB_PORT = 3100;
 export const AI_PORT = 4010;
 export const baseURL = `http://localhost:${WEB_PORT}`;
-export const mailURL = process.env.E2E_MAIL_URL ?? "http://localhost:8025";
 export const ADMIN = "admin@e2e.test";
+export const PASSWORD = "only-for-the-tests";
 
 /** Beside the development database, on the same server, so tests never touch your documents. */
 export const DATABASE = "nexa_e2e";

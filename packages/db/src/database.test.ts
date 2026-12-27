@@ -1,9 +1,15 @@
 import { EMBEDDING_DIMENSIONS } from "@nexa/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chunks, users, workspaces } from "./schema";
+import { checkPassword, createSession, setPassword, signUp } from "./passwords";
+import { chunks, passwords, sessions, users, workspaces } from "./schema";
 import { createTestDatabase } from "./testing";
-import { createAuthAdapter, createUserWithWorkspace, getDemoWorkspace } from "./users";
+import {
+  createAuthAdapter,
+  createUserWithWorkspace,
+  getDefaultWorkspace,
+  getDemoWorkspace,
+} from "./users";
 import { forWorkspace, NotFoundError } from "./workspace";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -32,6 +38,53 @@ describe("first sign-in", () => {
     const noName = null as unknown as string;
     await expect(createUserWithWorkspace(db, { email }, noName)).rejects.toThrow();
     expect(await db.select().from(users).where(eq(users.email, email))).toEqual([]);
+  });
+});
+
+// Hashing is slow on purpose, and slower while other tests run.
+describe("passwords", { timeout: 30_000 }, () => {
+  const email = "pw@example.com";
+
+  it("creates an account that only its password opens", async () => {
+    const id = await signUp(db, email, "correct horse");
+    expect(await getDefaultWorkspace(db, id!)).toMatchObject({ name: "My workspace" });
+    expect(await checkPassword(db, email, "correct horse")).toBe(id);
+    expect(await checkPassword(db, email, "wrong horse")).toBeNull();
+    expect(await checkPassword(db, "nobody@example.com", "correct horse")).toBeNull();
+    const [stored] = await db.select().from(passwords).where(eq(passwords.userId, id!));
+    expect(stored!.hash).toMatch(/^scrypt\$/);
+    expect(stored!.hash).not.toContain("correct horse");
+  });
+
+  it("does not let sign-up take over an account, with or without a password", async () => {
+    expect(await signUp(db, email, "attacker1")).toBeNull();
+    expect(await checkPassword(db, email, "attacker1")).toBeNull();
+    await createUserWithWorkspace(db, { email: "link@example.com" });
+    expect(await signUp(db, "link@example.com", "attacker1")).toBeNull();
+    expect(await checkPassword(db, "link@example.com", "attacker1")).toBeNull();
+  });
+
+  it("creates one account when two people sign up with the same address at once", async () => {
+    const both = ["first pass", "second pass"].map((pass) => signUp(db, "race@example.com", pass));
+    expect((await Promise.all(both)).filter(Boolean)).toHaveLength(1);
+  });
+
+  it("lets the operator reset a password, which confirms the address and ends sessions", async () => {
+    const id = (await checkPassword(db, email, "correct horse"))!;
+    await createSession(db, id);
+    const read = () => db.select().from(users).where(eq(users.id, id));
+    expect((await read())[0]!.emailVerified).toBeNull();
+    await setPassword(db, email, "new password");
+    expect((await read())[0]!.emailVerified).toBeInstanceOf(Date);
+    expect(await db.select().from(sessions).where(eq(sessions.userId, id))).toEqual([]);
+    expect(await checkPassword(db, email, "correct horse")).toBeNull();
+    expect(await checkPassword(db, email, "new password")).toBe(id);
+  });
+
+  it("lets the operator create an account", async () => {
+    await setPassword(db, "ops@example.com", "new password");
+    const id = await checkPassword(db, "ops@example.com", "new password");
+    expect(await getDefaultWorkspace(db, id!)).not.toBeNull();
   });
 });
 

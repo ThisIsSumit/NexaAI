@@ -16,7 +16,7 @@ export function SiteHeader() {
         <LogoMark className="size-[30px]!" />
         <span className="font-heading text-[21px] font-bold tracking-tight">Nexa</span>
       </Link>
-      <nav aria-label="Main" className="flex items-center gap-7 text-sm lg:text-[15px]">
+      <nav aria-label="Main" className="flex items-center gap-4 text-sm md:gap-7 lg:text-[15px]">
         {links.map(({ href, label }) => (
           <a
             key={href}
@@ -26,8 +26,14 @@ export function SiteHeader() {
             {label}
           </a>
         ))}
-        <ButtonLink href="/app" variant="solid" className="h-[39px] rounded-[10px] px-4">
-          Open workspace
+        <Link
+          href="/signin"
+          className="shrink-0 whitespace-nowrap text-muted transition-colors duration-150 hover:text-text"
+        >
+          Sign in
+        </Link>
+        <ButtonLink href="/signup" variant="solid" className="h-[39px] rounded-[10px] px-4">
+          Create account
         </ButtonLink>
       </nav>
     </header>

@@ -20,9 +20,10 @@ export interface FailedJob {
   failedAt: Date | null;
 }
 
-export const isAdmin = (email: string | null | undefined) =>
-  Boolean(email) &&
-  parseEnv(adminEnvSchema, process.env).ADMIN_EMAILS.includes(email!.toLowerCase());
+/** Anyone can sign up with any address, so being in ADMIN_EMAILS counts only once confirmed. */
+export const isAdmin = (user: { email?: string | null; verified?: boolean } | null | undefined) =>
+  Boolean(user?.verified && user.email) &&
+  parseEnv(adminEnvSchema, process.env).ADMIN_EMAILS.includes(user!.email!.toLowerCase());
 
 /** The newest failures from every workspace. Holds ids and reasons, never file names or text. */
 export async function listFailedJobs(): Promise<{ total: number; jobs: FailedJob[] }> {

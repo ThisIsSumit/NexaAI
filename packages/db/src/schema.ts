@@ -39,6 +39,14 @@ export const users = pgTable("users", {
   createdAt,
 });
 
+/** Apart from `users`, so that loading a user never loads their password hash. */
+export const passwords = pgTable("passwords", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull(),
+});
+
 // Auth.js tables. The property names are fixed by its Drizzle adapter.
 
 export const accounts = pgTable(

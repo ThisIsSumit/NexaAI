@@ -43,6 +43,13 @@
       "when": 1798267857773,
       "tag": "0005_demo_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798347210538,
+      "tag": "0006_passwords",
+      "breakpoints": true
     }
   ]
 }

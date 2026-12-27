@@ -1,14 +1,33 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { ADMIN } from "../env";
-import { askAndOpenCitation, newEmail, signIn } from "./helpers";
+import { askAndOpenCitation, newEmail, signIn, signUp } from "./helpers";
 
 const lease = fileURLToPath(new URL("../../evals/fixtures/Lease_Agreement.pdf", import.meta.url));
 const question = "How many days of written notice end this lease for either party?";
 const quoted = /Either party may end this lease with sixty/;
 
-test("sign in, upload, ask, and open the cited passage", async ({ page }) => {
-  await signIn(page, newEmail("reader"));
+test("auth navigation connects landing, sign-up, sign-in, and sign-out", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to Nexa" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page).toHaveURL(/\/signup\?callbackUrl=%2Fapp$/);
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/signin\?callbackUrl=%2Fapp$/);
+
+  await signUp(page, newEmail("navigation"));
+  await page.getByRole("button", { name: /Account:/ }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByRole("heading", { name: "Sign in to Nexa" })).toBeVisible();
+});
+
+test("sign up, upload, ask, and open the cited passage", async ({ page, browser }) => {
+  const email = newEmail("reader");
+  await signUp(page, email);
   await expect(page.getByRole("heading", { name: "Drop a PDF to begin" })).toBeVisible();
 
   await page.locator("input[type=file]").setInputFiles(lease);
@@ -21,6 +40,11 @@ test("sign in, upload, ask, and open the cited passage", async ({ page }) => {
   // The conversation is still there after a reload.
   await page.reload();
   await expect(page.getByRole("log")).toContainText(quoted);
+
+  // Signing in on another device shows the same document.
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other, email);
+  await expect(other).toHaveURL(/\/app\/documents\//);
 });
 
 test("the public demo answers with citations, and cannot be changed", async ({ page }) => {
@@ -46,7 +70,7 @@ test("a file that is not a PDF is refused, and a failed job can be retried", asy
   page,
   browser,
 }) => {
-  await signIn(page, newEmail("uploader"));
+  await signUp(page, newEmail("uploader"));
   const upload = (name: string, content: string) =>
     page
       .locator("input[type=file]")
@@ -61,7 +85,6 @@ test("a file that is not a PDF is refused, and a failed job can be retried", asy
 
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, ADMIN, "/app/admin/jobs");
-  await admin.goto("/app/admin/jobs");
   const job = admin.getByRole("listitem").filter({ hasText: "This PDF is damaged" }).first();
   await expect(job).toContainText(/\d attempts?/);
   const failedAt = await job.innerText();

@@ -4,6 +4,7 @@ import { documentTypes } from "@nexa/shared";
 import Link from "next/link";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Logo } from "../logo";
+import { AccountMenu, type ShellUser } from "../shell/account-menu";
 import { Button } from "../ui/button";
 import { cx } from "../ui/cx";
 import { UploadCard } from "./upload-card";
@@ -25,7 +26,13 @@ function PageIllustration() {
   );
 }
 
-export function UploadScreen({ initial }: { initial: UploadItem[] }) {
+interface UploadScreenProps {
+  initial: UploadItem[];
+  user: ShellUser;
+  signOut: () => Promise<void>;
+}
+
+export function UploadScreen({ initial, user, signOut }: UploadScreenProps) {
   const { items, add, retry, dismiss } = useUploads(initial);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -54,11 +61,14 @@ export function UploadScreen({ initial }: { initial: UploadItem[] }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex h-[61px] shrink-0 items-center gap-6 border-b border-divider px-[18px]">
-        <Link href="/app" aria-label="Nexa home" className="flex min-h-11 items-center">
-          <Logo />
-        </Link>
-        <p className="text-[14px] tracking-[0.01em] text-faint">New workspace</p>
+      <header className="flex h-[61px] shrink-0 items-center justify-between border-b border-divider px-[18px]">
+        <div className="flex items-center gap-6">
+          <Link href="/app" aria-label="Nexa home" className="flex min-h-11 items-center">
+            <Logo />
+          </Link>
+          <p className="text-[14px] tracking-[0.01em] text-faint">New workspace</p>
+        </div>
+        <AccountMenu user={user} signOut={signOut} />
       </header>
 
       <main className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center px-5 py-10 max-md:px-4 max-md:py-6">

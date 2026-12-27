@@ -15,9 +15,9 @@ const time = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-/** For the people in ADMIN_EMAILS. Everyone else gets the same answer as for a missing page. */
+/** For the people in ADMIN_EMAILS whose address the operator confirmed. Everyone else gets the same answer as for a missing page. */
 export default async function FailedJobsPage() {
-  if (!isAdmin((await auth())?.user?.email)) notFound();
+  if (!isAdmin((await auth())?.user)) notFound();
   const { total, jobs } = await listFailedJobs();
   return (
     <>

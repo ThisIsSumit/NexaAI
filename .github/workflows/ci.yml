@@ -48,9 +48,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
-      - name: Start Postgres, Redis, MinIO and Mailpit
+      - name: Start Postgres, Redis and MinIO
         run: |
-          docker compose up -d --wait postgres redis minio mailpit
+          docker compose up -d --wait postgres redis minio
           docker compose run --rm minio-init
       - run: pnpm build
       - name: Check that no secret is in the browser's code

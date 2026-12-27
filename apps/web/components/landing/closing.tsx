@@ -66,7 +66,7 @@ export function FinalCall() {
       </p>
       <div data-rise className="mt-[31px]">
         <ButtonLink
-          href="/app"
+          href="/signup"
           variant="glow"
           className="h-[55px] rounded-[14px] px-[30px] text-base lg:text-[17px]"
         >
