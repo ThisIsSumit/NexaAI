@@ -34,7 +34,7 @@ flowchart LR
   end
   db[(Postgres and pgvector<br/>Neon)]
   redis[(Redis<br/>Upstash)]
-  files[(Files<br/>Cloudflare R2)]
+  files[(Files<br/>Supabase Storage)]
   voyage{{Voyage AI<br/>embeddings}}
   gemini{{Gemini<br/>answers}}
 
@@ -245,7 +245,11 @@ Create the services first, then the settings, then turn on the workflow.
 
 - **Neon**: create a Postgres 17 project. Copy both connection strings, the pooled one and the direct one. The first migration turns on pgvector.
 - **Upstash**: create a Redis database with eviction **off**, because evicted keys would lose jobs. Copy the `rediss://` address.
-- **Cloudflare R2**: create a bucket and an API token that can read and write its objects. Keep the bucket private, and add this CORS policy with your own address:
+- **Supabase Storage**: create a private bucket, enable the S3 protocol in Storage settings, and create an S3 access key and secret. These credentials have broad storage access and bypass RLS, so keep them server-side. Copy the S3 endpoint and region from the Supabase Storage S3 settings. Use the direct storage hostname, for example `https://<project-ref>.storage.supabase.co/storage/v1/s3`.
+
+  The browser uploads directly to storage, so its endpoint must allow cross-origin `PUT` requests with a `Content-Type` header from your app's address. Supabase's S3-compatible API does not currently implement `PutBucketCors`; verify the endpoint's CORS behavior with your deployed app. R2 remains an alternative if you need to set the bucket CORS policy explicitly.
+
+- **Cloudflare R2 (alternative)**: create a private bucket and an API token that can read and write its objects. Add this CORS policy with your own address:
 
   ```json
   [
@@ -264,21 +268,21 @@ Create the services first, then the settings, then turn on the workflow.
 
 **2. Settings for the running apps**
 
-| Variable                                                       | Web | Worker | Value                                                 |
-| -------------------------------------------------------------- | --- | ------ | ----------------------------------------------------- |
-| `DATABASE_URL`                                                 | ✓   | ✓      | Neon's **pooled** address                             |
-| `REDIS_URL`                                                    | ✓   | ✓      | Upstash's `rediss://` address                         |
-| `S3_ENDPOINT`                                                  | ✓   | ✓      | `https://<account id>.r2.cloudflarestorage.com`       |
-| `S3_REGION`, `S3_FORCE_PATH_STYLE`                             | ✓   | ✓      | `auto`, `true`                                        |
-| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`        | ✓   | ✓      | From R2                                               |
-| `EMBEDDING_API_KEY`, `EMBEDDING_API_URL`, `EMBEDDING_MODEL`    | ✓   | ✓      | As in `.env.example`                                  |
-| `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE` |     | ✓      | Your account's limits                                 |
-| `LLM_API_KEY`                                                  | ✓   |        | Gemini key. `CHAT_MODEL` is optional                  |
-| `AUTH_SECRET`, `AUTH_URL`                                      | ✓   |        | A **new** secret, and the app's public address        |
-| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                         | ✓   |        | Optional. Add the redirect URI for the public address |
-| `ADMIN_EMAILS`                                                 | ✓   |        | Your own address. Then run `pnpm auth:set-password`   |
-| `SENTRY_DSN`                                                   | ✓   | ✓      | Optional                                              |
-| `NEXT_PUBLIC_SENTRY_DSN`                                       | ✓   |        | Optional                                              |
+| Variable                                                       | Web | Worker | Value                                                              |
+| -------------------------------------------------------------- | --- | ------ | ------------------------------------------------------------------ |
+| `DATABASE_URL`                                                 | ✓   | ✓      | Neon's **pooled** address                                          |
+| `REDIS_URL`                                                    | ✓   | ✓      | Upstash's `rediss://` address                                      |
+| `S3_ENDPOINT`                                                  | ✓   | ✓      | Supabase S3 endpoint or R2 endpoint                                |
+| `S3_REGION`, `S3_FORCE_PATH_STYLE`                             | ✓   | ✓      | Supabase values from S3 settings, `true`; or `auto`, `true` for R2 |
+| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`        | ✓   | ✓      | Bucket and S3 credentials from the selected provider               |
+| `EMBEDDING_API_KEY`, `EMBEDDING_API_URL`, `EMBEDDING_MODEL`    | ✓   | ✓      | As in `.env.example`                                               |
+| `EMBEDDING_REQUESTS_PER_MINUTE`, `EMBEDDING_TOKENS_PER_MINUTE` |     | ✓      | Your account's limits                                              |
+| `LLM_API_KEY`                                                  | ✓   |        | Gemini key. `CHAT_MODEL` is optional                               |
+| `AUTH_SECRET`, `AUTH_URL`                                      | ✓   |        | A **new** secret, and the app's public address                     |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                         | ✓   |        | Optional. Add the redirect URI for the public address              |
+| `ADMIN_EMAILS`                                                 | ✓   |        | Your own address. Then run `pnpm auth:set-password`                |
+| `SENTRY_DSN`                                                   | ✓   | ✓      | Optional                                                           |
+| `NEXT_PUBLIC_SENTRY_DSN`                                       | ✓   |        | Optional                                                           |
 
 **3. Settings for GitHub Actions**
 
@@ -293,7 +297,7 @@ Add these under Settings > Secrets and variables > Actions:
 | `RAILWAY_SERVICE`                                    | Variable | Only if the service is not named `worker`      |
 | `DEPLOY_ENABLED`                                     | Variable | `true`, once everything else is set            |
 
-The next push to `main` that passes CI is deployed.
+The next push to `main` that passes CI is deployed. The worker is a separate long-running service; Railway or another worker host may charge, so free database, Redis, and object-storage tiers do not guarantee that the entire app runs at no cost.
 
 **4. The demo**
 
