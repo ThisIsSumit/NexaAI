@@ -47,7 +47,7 @@ async function submit(
   } catch (error) {
     if (error instanceof ApiError) return { email, error: error.message };
     reportError("Sign-in failed", error);
-    return { email, error: "Something went wrong. Please try again." };
+    return { email, error: "The account service is temporarily unavailable. Please try again." };
   }
   redirect(callbackUrlSchema.parse(form.get("callbackUrl")));
 }

@@ -17,3 +17,6 @@ apps/web/public/pdfjs/
 e2e/test-results/
 e2e/playwright-report/
 evals/.cache/
+
+# TypeScript runtime-validation plans and generated reports
+**/.tsupgrader/

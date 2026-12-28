@@ -17,6 +17,7 @@ export function getRedis() {
     const redis = new Redis(parseEnv(redisEnvSchema, process.env).REDIS_URL, {
       lazyConnect: true,
       connectTimeout: 2_000,
+      commandTimeout: 2_500,
       maxRetriesPerRequest: 1,
     });
     redis.on("error", (error: Error) => console.error("Redis error:", error.message || error));

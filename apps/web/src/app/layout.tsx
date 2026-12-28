@@ -25,8 +25,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       className={`${interTight.variable} ${inter.variable} ${jetBrainsMono.variable}`}
+      // Browser extensions add attributes to these two tags before React loads.
+      suppressHydrationWarning
     >
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

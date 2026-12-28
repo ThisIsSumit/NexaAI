@@ -1,6 +1,7 @@
 .next
 dist
 coverage
+apps/web/.tsupgrader/
 pnpm-lock.yaml
 packages/db/migrations
 next-env.d.ts
