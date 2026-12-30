@@ -36,12 +36,6 @@ export const SearchIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const DeltaIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M8 3 12.5 13h-9z" />
-  </Icon>
-);
-
 export const SidebarIcon = (props: IconProps) => (
   <Icon {...props}>
     <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
