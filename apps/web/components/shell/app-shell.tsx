@@ -7,12 +7,13 @@ import { isPhone, usePhone } from "../ui/use-phone";
 import type { Passage } from "../viewer/passage";
 import { SourceSheet } from "../viewer/source-sheet";
 import { ChatPane } from "./chat-pane";
+import { DocumentFinder } from "./document-finder";
 import { DocumentPane } from "./document-pane";
 import type { ShellUser } from "./account-menu";
 import { PhoneHeader } from "./phone-header";
 import { Sidebar } from "./sidebar";
 import { TopBar, type CurrentDocument } from "./top-bar";
-import type { LibraryFolder } from "./use-live-library";
+import { useLiveLibrary, type LibraryFolder } from "./use-live-library";
 
 interface AppShellProps {
   user: ShellUser;
@@ -32,6 +33,10 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
   const [chatOpen, setChatOpen] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+
+  const folders = useLiveLibrary(library);
+  const [finding, setFinding] = useState(false);
+  const stopFinding = useCallback(() => setFinding(false), []);
 
   const [passage, setPassage] = useState<Passage | null>(null);
 
@@ -60,6 +65,18 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
     return () => window.removeEventListener("keydown", clear);
   }, [passage, chatOpen]);
 
+  useEffect(() => {
+    const find = (event: KeyboardEvent) => {
+      const shortcut = (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey;
+      // Phones have the library page instead.
+      if (!shortcut || event.key.toLowerCase() !== "k" || isPhone()) return;
+      event.preventDefault();
+      setFinding(true);
+    };
+    window.addEventListener("keydown", find);
+    return () => window.removeEventListener("keydown", find);
+  }, []);
+
   const closeChat = useCallback(() => setChatOpen(false), []);
 
   useEffect(() => {
@@ -84,13 +101,14 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
           current={current}
           user={user}
           signOut={signOut}
+          onFind={() => setFinding(true)}
           onOpenChat={() => setChatOpen(true)}
           chatButtonRef={openButton}
         />
         <PhoneHeader current={current} onBack={fullPage ? closeFullPage : undefined} />
       </div>
       <div className="flex min-h-0 flex-1">
-        <Sidebar library={library} currentId={current.id} inert={chatOpen} />
+        <Sidebar folders={folders} currentId={current.id} inert={chatOpen} />
         <DocumentPane
           key={current.id}
           id={current.id}
@@ -127,6 +145,7 @@ export function AppShell({ user, signOut, library, current, text, chat }: AppShe
           closeButtonRef={closeButton}
         />
       </div>
+      {finding && <DocumentFinder library={folders} onClose={stopFinding} />}
       {phone && sheetOpen && passage && (
         <SourceSheet
           key={passage.jump}

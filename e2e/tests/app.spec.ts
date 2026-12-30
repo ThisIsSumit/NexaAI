@@ -79,6 +79,22 @@ test("the public demo answers with citations, and cannot be changed", async ({ p
   await expect(page).toHaveURL(/\/app\/documents\//);
   await askAndOpenCitation(page, question, quoted);
 
+  // The finder in the top bar jumps to the other document.
+  await page.keyboard.press("Control+k");
+  const finder = page.getByRole("dialog", { name: "Find a document" });
+  await finder.getByRole("combobox").fill("no such file");
+  await expect(finder.getByText("No document has that name.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(finder).toBeHidden();
+  await page.getByRole("button", { name: /Find a document/ }).click();
+  await finder.getByRole("combobox").fill("battery study");
+  await expect(finder.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(finder).toBeHidden();
+  await expect(page.getByRole("listitem").and(page.locator("[aria-current=page]"))).toHaveText(
+    "Battery_Storage_Study.pdf",
+  );
+
   const attempt = await page.request.post("/api/documents", {
     data: { name: "A.pdf", sizeBytes: 10 },
   });
