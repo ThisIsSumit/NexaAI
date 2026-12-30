@@ -9,11 +9,16 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 
 const SECRETS = [
   "DATABASE_URL",
+  "DATABASE_URL_UNPOOLED",
   "REDIS_URL",
+  "UPSTASH_REDIS_REST_TOKEN",
   "S3_ACCESS_KEY_ID",
   "S3_SECRET_ACCESS_KEY",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
   "AUTH_SECRET",
   "AUTH_GOOGLE_SECRET",
+  "BREVO_API_KEY",
   "EMBEDDING_API_KEY",
   "LLM_API_KEY",
 ];

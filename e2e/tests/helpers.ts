@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { PASSWORD } from "../env";
+import { AI_PORT, PASSWORD } from "../env";
 
 export const newEmail = (name: string) => `${name}-${Date.now()}@e2e.test`;
 
@@ -9,11 +9,22 @@ async function submit(page: Page, email: string, button: string) {
   await page.getByRole("button", { name: button }).click();
 }
 
+/** Reads the newest code from the stand-in for Brevo. */
+export async function emailedCode(email: string) {
+  const query = new URLSearchParams({ codeFor: email }).toString();
+  const code = await (await fetch(`http://127.0.0.1:${AI_PORT}/?${query}`)).text();
+  expect(code).toMatch(/^\d{6}$/);
+  return code;
+}
+
 export async function signUp(page: Page, email: string) {
   await page.goto("/signin?callbackUrl=/app/upload");
   await page.getByRole("link", { name: "Create an account" }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await submit(page, email, "Create account");
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await page.getByLabel("6-digit code").fill(await emailedCode(email));
+  await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(page).toHaveURL(/\/app\/upload$/);
 }
 

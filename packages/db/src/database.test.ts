@@ -1,6 +1,7 @@
 import { EMBEDDING_DIMENSIONS } from "@nexa/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { confirmEmail, saveCode, takeCode } from "./codes";
 import { checkPassword, createSession, setPassword, signUp } from "./passwords";
 import { chunks, passwords, sessions, users, workspaces } from "./schema";
 import { createTestDatabase } from "./testing";
@@ -48,7 +49,7 @@ describe("passwords", { timeout: 30_000 }, () => {
   it("creates an account that only its password opens", async () => {
     const id = await signUp(db, email, "correct horse");
     expect(await getDefaultWorkspace(db, id!)).toMatchObject({ name: "My workspace" });
-    expect(await checkPassword(db, email, "correct horse")).toBe(id);
+    expect(await checkPassword(db, email, "correct horse")).toEqual({ id, verified: false });
     expect(await checkPassword(db, email, "wrong horse")).toBeNull();
     expect(await checkPassword(db, "nobody@example.com", "correct horse")).toBeNull();
     const [stored] = await db.select().from(passwords).where(eq(passwords.userId, id!));
@@ -70,7 +71,7 @@ describe("passwords", { timeout: 30_000 }, () => {
   });
 
   it("lets the operator reset a password, which confirms the address and ends sessions", async () => {
-    const id = (await checkPassword(db, email, "correct horse"))!;
+    const { id } = (await checkPassword(db, email, "correct horse"))!;
     await createSession(db, id);
     const read = () => db.select().from(users).where(eq(users.id, id));
     expect((await read())[0]!.emailVerified).toBeNull();
@@ -78,13 +79,37 @@ describe("passwords", { timeout: 30_000 }, () => {
     expect((await read())[0]!.emailVerified).toBeInstanceOf(Date);
     expect(await db.select().from(sessions).where(eq(sessions.userId, id))).toEqual([]);
     expect(await checkPassword(db, email, "correct horse")).toBeNull();
-    expect(await checkPassword(db, email, "new password")).toBe(id);
+    expect(await checkPassword(db, email, "new password")).toEqual({ id, verified: true });
   });
 
   it("lets the operator create an account", async () => {
     await setPassword(db, "ops@example.com", "new password");
-    const id = await checkPassword(db, "ops@example.com", "new password");
-    expect(await getDefaultWorkspace(db, id!)).not.toBeNull();
+    const account = await checkPassword(db, "ops@example.com", "new password");
+    expect(await getDefaultWorkspace(db, account!.id)).not.toBeNull();
+  });
+});
+
+describe("emailed codes", () => {
+  const later = () => new Date(Date.now() + 60_000);
+
+  it("work once, and only the newest one", async () => {
+    await saveCode(db, "verify:a@example.com", "old", later());
+    await saveCode(db, "verify:a@example.com", "new", later());
+    expect(await takeCode(db, "verify:a@example.com", "old")).toBe(false);
+    expect(await takeCode(db, "reset:a@example.com", "new")).toBe(false);
+    expect(await takeCode(db, "verify:a@example.com", "new")).toBe(true);
+    expect(await takeCode(db, "verify:a@example.com", "new")).toBe(false);
+  });
+
+  it("stop working when they expire", async () => {
+    await saveCode(db, "verify:b@example.com", "late", new Date(Date.now() - 1_000));
+    expect(await takeCode(db, "verify:b@example.com", "late")).toBe(false);
+  });
+
+  it("confirm only an account that exists", async () => {
+    const { id } = await createUserWithWorkspace(db, { email: "confirm@example.com" });
+    expect(await confirmEmail(db, "confirm@example.com")).toBe(id);
+    expect(await confirmEmail(db, "nobody@example.com")).toBeNull();
   });
 });
 
