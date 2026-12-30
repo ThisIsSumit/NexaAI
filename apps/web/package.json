@@ -18,6 +18,8 @@
     "@nexa/shared": "workspace:*",
     "@sentry/browser": "^11.29.0",
     "@sentry/node": "^11.29.0",
+    "@upstash/redis": "^1.41.1",
+    "@vercel/functions": "^4.0.9",
     "bullmq": "^6.9.1",
     "gsap": "^3.15.1",
     "ioredis": "^5.0.0",

@@ -45,7 +45,21 @@ export type UploadTarget = z.infer<typeof uploadTargetSchema>;
 export const documentIdSchema = z.uuid();
 export const apiErrorSchema = z.object({ error: z.string() });
 
-export const storageEnvSchema = z.object({
+/** `neon deploy` writes the AWS names to .env. They apply only when no S3_ENDPOINT is set. */
+function withNeonStorage(value: unknown) {
+  const env = value as Record<string, string | undefined>;
+  if (env.S3_ENDPOINT || !env.AWS_ENDPOINT_URL_S3) return env;
+  return {
+    S3_ENDPOINT: env.AWS_ENDPOINT_URL_S3,
+    S3_REGION: env.AWS_REGION,
+    S3_BUCKET: env.S3_BUCKET,
+    S3_ACCESS_KEY_ID: env.AWS_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: env.AWS_SECRET_ACCESS_KEY,
+    S3_FORCE_PATH_STYLE: "true",
+  };
+}
+
+const s3EnvSchema = z.object({
   S3_ENDPOINT: z.url().optional(),
   S3_REGION: z.string().min(1),
   S3_BUCKET: z.string().min(1),
@@ -53,6 +67,8 @@ export const storageEnvSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z.stringbool().default(false),
 });
+
+export const storageEnvSchema = z.preprocess(withNeonStorage, s3EnvSchema);
 
 /** Settings for the AWS SDK client, which the web app and worker each create. */
 export function s3ClientConfig(env: z.infer<typeof storageEnvSchema>) {
