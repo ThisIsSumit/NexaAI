@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { ADMIN } from "../env";
-import { askAndOpenCitation, newEmail, signIn, signUp } from "./helpers";
+import { askAndOpenCitation, emailedCode, newEmail, signIn, signUp } from "./helpers";
 
 const lease = fileURLToPath(new URL("../../evals/fixtures/Lease_Agreement.pdf", import.meta.url));
 const question = "How many days of written notice end this lease for either party?";
@@ -23,6 +23,32 @@ test("auth navigation connects landing, sign-up, sign-in, and sign-out", async (
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole("heading", { name: "Sign in to Nexa" })).toBeVisible();
+});
+
+test("a forgotten password can be replaced with an emailed code", async ({ page, browser }) => {
+  const email = newEmail("forgetful");
+  await signUp(page, email);
+
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/signin");
+  await other.getByRole("link", { name: "Forgot password?" }).click();
+  await other.getByLabel("Email").fill(email);
+  await other.getByRole("button", { name: "Email me a code" }).click();
+  await expect(other.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await other.getByLabel("6-digit code").fill("12");
+  await other.getByLabel("New password").fill("a different password");
+  await other.getByRole("button", { name: "Save new password" }).click();
+  await expect(other.getByText("Enter the 6-digit code from the email.")).toBeVisible();
+  await other.getByLabel("6-digit code").fill(await emailedCode(email));
+  await other.getByLabel("New password").fill("a different password");
+  await other.getByRole("button", { name: "Save new password" }).click();
+  await expect(other).toHaveURL(/\/app/);
+
+  // The first device was signed out, and the old password no longer works.
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/signin/);
+  await signIn(page, email);
+  await expect(page.getByText("Wrong email or password.")).toBeVisible();
 });
 
 test("sign up, upload, ask, and open the cited passage", async ({ page, browser }) => {
@@ -52,6 +78,22 @@ test("the public demo answers with citations, and cannot be changed", async ({ p
   await page.getByRole("link", { name: /Try the workspace/ }).click();
   await expect(page).toHaveURL(/\/app\/documents\//);
   await askAndOpenCitation(page, question, quoted);
+
+  // The finder in the top bar jumps to the other document.
+  await page.keyboard.press("Control+k");
+  const finder = page.getByRole("dialog", { name: "Find a document" });
+  await finder.getByRole("combobox").fill("no such file");
+  await expect(finder.getByText("No document has that name.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(finder).toBeHidden();
+  await page.getByRole("button", { name: /Find a document/ }).click();
+  await finder.getByRole("combobox").fill("battery study");
+  await expect(finder.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(finder).toBeHidden();
+  await expect(page.getByRole("listitem").and(page.locator("[aria-current=page]"))).toHaveText(
+    "Battery_Storage_Study.pdf",
+  );
 
   const attempt = await page.request.post("/api/documents", {
     data: { name: "A.pdf", sizeBytes: 10 },

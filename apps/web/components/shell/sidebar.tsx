@@ -7,17 +7,16 @@ import { IconButton } from "../ui/icon-button";
 import { FileIcon, PlusIcon, SidebarIcon } from "../ui/icons";
 import { pillStatus, StatusPill } from "../ui/status-pill";
 import { Tooltip } from "../ui/tooltip";
-import { useLiveLibrary, type LibraryFolder } from "./use-live-library";
+import type { LibraryFolder } from "./use-live-library";
 
 interface SidebarProps {
-  library: LibraryFolder[];
+  folders: LibraryFolder[];
   currentId: string;
   inert: boolean;
 }
 
-export function Sidebar({ library, currentId, inert }: SidebarProps) {
+export function Sidebar({ folders, currentId, inert }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
-  const folders = useLiveLibrary(library);
 
   // Text stays in the page when collapsed, so screen readers still get every file name.
   const fade = cx("transition-opacity duration-150", collapsed && "opacity-0");

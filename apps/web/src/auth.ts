@@ -6,7 +6,7 @@ import { getDb } from "@/lib/services";
 
 declare module "next-auth" {
   interface User {
-    /** The operator confirmed that the address is theirs. Signing up does not prove it. */
+    /** An emailed code, or the operator, showed that the address is theirs. */
     verified?: boolean;
   }
 }

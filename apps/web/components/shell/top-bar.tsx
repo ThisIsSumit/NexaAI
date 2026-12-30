@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { useSyncExternalStore, type Ref } from "react";
 import { LogoMark } from "../logo";
 import { IconButton } from "../ui/icon-button";
 import { ChatIcon, SearchIcon } from "../ui/icons";
@@ -16,11 +16,22 @@ interface TopBarProps {
   current: CurrentDocument;
   user: ShellUser;
   signOut: () => Promise<void>;
+  onFind: () => void;
   onOpenChat: () => void;
   chatButtonRef: Ref<HTMLButtonElement>;
 }
 
-export function TopBar({ current, user, signOut, onOpenChat, chatButtonRef }: TopBarProps) {
+const never = () => () => {};
+/** The server cannot tell, so it assumes the more common keyboard. */
+const useMac = () =>
+  useSyncExternalStore(
+    never,
+    () => /Mac/.test(navigator.userAgent),
+    () => false,
+  );
+
+export function TopBar({ current, user, signOut, onFind, onOpenChat, chatButtonRef }: TopBarProps) {
+  const mac = useMac();
   return (
     <header className="flex h-[61px] shrink-0 items-center gap-4 border-b border-divider px-[18px] max-md:hidden">
       <LogoMark />
@@ -40,12 +51,15 @@ export function TopBar({ current, user, signOut, onOpenChat, chatButtonRef }: To
 
       <button
         type="button"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K Meta+K"
+        onClick={onFind}
         className="flex h-[39px] w-[266px] cursor-pointer items-center gap-3 rounded-[10px] border border-border bg-surface px-3.5 pb-0.5 text-[14px] text-faint transition-colors duration-150 hover:text-text max-md:hidden"
       >
         <SearchIcon width={14} height={14} />
-        Search or jump to…
+        Find a document…
         <kbd className="ml-auto rounded-md border border-border px-[7px] py-0.5 font-mono text-[11px]">
-          ⌘K
+          {mac ? "⌘K" : "Ctrl K"}
         </kbd>
       </button>
 

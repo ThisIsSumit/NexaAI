@@ -36,5 +36,8 @@ export const testEnv = {
   EMBEDDING_TOKENS_PER_MINUTE: "1000000",
   CHAT_API_URL: `http://127.0.0.1:${AI_PORT}`,
   LLM_API_KEY: "test",
+  BREVO_API_KEY: "test",
+  BREVO_API_URL: `http://127.0.0.1:${AI_PORT}/v3`,
+  EMAIL_FROM: "Nexa <nexa@e2e.test>",
   SENTRY_DSN: "",
 };

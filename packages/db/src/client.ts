@@ -8,7 +8,8 @@ export type Database = PgDatabase<PgQueryResultHKT, Record<string, never>>;
 export function createDb(connectionString: string): { db: Database; pool: pg.Pool } {
   const pool = new pg.Pool({
     connectionString,
-    connectionTimeoutMillis: 2_000,
+    // Neon has to wake up after a quiet spell, and a distant region adds seconds to a new connection.
+    connectionTimeoutMillis: 15_000,
   });
   // Without a listener, a dropped idle connection would crash the process.
   pool.on("error", (error) => console.error("Postgres pool error:", error.message));

@@ -54,6 +54,30 @@ export const limits = {
     seconds: HOUR,
     message: "Too many new accounts from here.",
   },
+  /** Emails to each address, so nobody can flood an inbox or use up the email allowance. */
+  codeEmails: {
+    name: "code-emails",
+    max: 5,
+    seconds: HOUR,
+    message: "We've sent several codes to this address.",
+    strict: true,
+  },
+  /** For each visitor, whichever addresses they enter. */
+  codeEmailsPerVisitor: {
+    name: "code-emails-visitor",
+    max: 20,
+    seconds: HOUR,
+    message: "You've asked for too many codes.",
+    strict: true,
+  },
+  /** Guesses for each account. A code has a million values and lasts 10 minutes. */
+  codeTries: {
+    name: "code-tries",
+    max: 5,
+    seconds: TEN_MINUTES,
+    message: "Too many tries.",
+    strict: true,
+  },
   /** For each visitor of the public demo. */
   demoQuestions: {
     name: "demo-questions",
@@ -101,7 +125,7 @@ export async function overLimit(
     return count! > max ? Math.max(1, ttl!) : null;
   } catch (error) {
     console.error(`Could not check the ${name} limit:`, error);
-    if (strict) throw new ApiError(503, "The demo is unavailable right now. Please try again.");
+    if (strict) throw new ApiError(503, "This is unavailable right now. Please try again.");
     // Losing Redis should not also take the app down.
     return null;
   }

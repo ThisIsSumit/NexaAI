@@ -44,10 +44,10 @@ export async function verifyPassword(password: string, stored: string) {
 
 let decoy: Promise<string> | undefined;
 
-/** The user's id, or null when the email or the password is wrong. */
+/** The account, or null when the email or the password is wrong. */
 export async function checkPassword(db: Database, email: string, password: string) {
   const [found] = await db
-    .select({ userId: users.id, hash: passwords.hash })
+    .select({ id: users.id, emailVerified: users.emailVerified, hash: passwords.hash })
     .from(users)
     .innerJoin(passwords, eq(passwords.userId, users.id))
     .where(eq(users.email, email));
@@ -56,7 +56,7 @@ export async function checkPassword(db: Database, email: string, password: strin
     password,
     found?.hash ?? (await (decoy ??= hashPassword(randomBytes(16).toString("hex")))),
   );
-  return found && correct ? found.userId : null;
+  return found && correct ? { id: found.id, verified: Boolean(found.emailVerified) } : null;
 }
 
 const findUser = async (db: Database, email: string) =>
@@ -80,12 +80,12 @@ export async function signUp(db: Database, email: string, password: string) {
 }
 
 /**
- * Sets a password for whoever the operator says owns the address, and creates the account if there
- * is none. It also confirms the address and signs out every device.
+ * Sets a password for whoever owns the address, as shown by an emailed code or by the operator. It
+ * creates the account if there is none, confirms the address, and signs out every device.
  */
 export async function setPassword(db: Database, email: string, password: string) {
   const hash = await hashPassword(password);
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const { id } = (await findUser(tx, email)) ?? (await createUserWithWorkspace(tx, { email }));
     await tx.update(users).set({ emailVerified: new Date() }).where(eq(users.id, id));
     await tx
@@ -93,6 +93,7 @@ export async function setPassword(db: Database, email: string, password: string)
       .values({ userId: id, hash })
       .onConflictDoUpdate({ target: passwords.userId, set: { hash } });
     await tx.delete(sessions).where(eq(sessions.userId, id));
+    return id;
   });
 }
 

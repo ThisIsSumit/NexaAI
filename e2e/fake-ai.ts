@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { EMBEDDING_DIMENSIONS, splitSentences } from "@nexa/shared";
 import { AI_PORT } from "./env";
 
-// Stands in for Voyage and Gemini, so the tests are free, fast and always answer the same. It
+// Stands in for Voyage, Gemini and Brevo, so the tests are free, fast and always answer the same. It
 // speaks their protocols, and the app does not know the difference.
 
 const wordsOf = (text: string) => text.toLowerCase().match(/[a-z]{4,}/g) ?? [];
@@ -32,15 +32,28 @@ function answer(prompt: string) {
   return `${best.text}\nFOLLOW-UPS:\nWhen is rent due?\nAre pets allowed?\nWho repairs the heating?`;
 }
 
+/** The newest code emailed to each address. */
+const codes = new Map<string, string>();
+
 createServer((request, response) => {
   const chunks: Buffer[] = [];
   request.on("data", (chunk: Buffer) => chunks.push(chunk));
   request.on("end", () => {
-    if (request.method === "GET") return response.end("ok");
+    if (request.method === "GET") {
+      const email = new URL(request.url!, "http://localhost").searchParams.get("codeFor");
+      return response.end(email ? (codes.get(email) ?? "") : "ok");
+    }
     const body = JSON.parse(Buffer.concat(chunks).toString()) as {
       input: string[];
       contents: { parts: { text: string }[] }[];
+      to: { email: string }[];
+      textContent: string;
     };
+    if (request.url === "/v3/smtp/email") {
+      codes.set(body.to[0]!.email, /\b\d{6}\b/.exec(body.textContent)![0]);
+      response.statusCode = 201;
+      return response.end(JSON.stringify({ messageId: "test" }));
+    }
     if (request.url === "/v1/embeddings") {
       const data = body.input.map((text, index) => ({ index, embedding: embed(text) }));
       response.setHeader("Content-Type", "application/json");

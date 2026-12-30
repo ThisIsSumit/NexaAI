@@ -1,5 +1,6 @@
 import { createDb } from "@nexa/db";
 import { databaseEnvSchema, parseEnv, redisEnvSchema } from "@nexa/shared";
+import { attachDatabasePool } from "@vercel/functions/db-connections";
 import { Redis } from "ioredis";
 
 // Kept on globalThis so hot reloads in development reuse connections.
@@ -9,7 +10,12 @@ const store = globalThis as typeof globalThis & {
 };
 
 export function getDb() {
-  return (store.nexaDb ??= createDb(parseEnv(databaseEnvSchema, process.env).DATABASE_URL));
+  if (!store.nexaDb) {
+    store.nexaDb = createDb(parseEnv(databaseEnvSchema, process.env).DATABASE_URL);
+    // Lets Vercel close idle connections before it suspends a function. Does nothing elsewhere.
+    attachDatabasePool(store.nexaDb.pool);
+  }
+  return store.nexaDb;
 }
 
 export function getRedis() {

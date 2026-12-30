@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authEnvSchema, callbackUrlSchema, signUpSchema } from "./auth";
+import { authEnvSchema, callbackUrlSchema, emailEnvSchema, signUpSchema } from "./auth";
 import { parseEnv } from "./env";
 
 describe("callbackUrlSchema", () => {
@@ -28,6 +28,20 @@ describe("signUpSchema", () => {
   ])("refuses $email with a password of $password.length characters", (input) =>
     expect(signUpSchema.safeParse(input).success).toBe(false),
   );
+});
+
+describe("emailEnvSchema", () => {
+  it.each([
+    ["Nexa <hi@nexa.test>", { name: "Nexa", email: "hi@nexa.test" }],
+    ["hi@nexa.test", { name: "Nexa", email: "hi@nexa.test" }],
+    ["Team <hi@nexa.test>", { name: "Team", email: "hi@nexa.test" }],
+  ])("reads the sender from %s", (EMAIL_FROM, sender) =>
+    expect(emailEnvSchema.parse({ EMAIL_FROM }).EMAIL_FROM).toEqual(sender),
+  );
+
+  it("needs a sender once there is a key", () => {
+    expect(() => parseEnv(emailEnvSchema, { BREVO_API_KEY: "key" })).toThrow("EMAIL_FROM");
+  });
 });
 
 describe("authEnvSchema", () => {

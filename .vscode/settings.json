@@ -1,0 +1,4 @@
+{
+  // The app reads .env itself. Copies in the terminal would go stale and override the file.
+  "python.terminal.useEnvFile": false
+}

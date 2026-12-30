@@ -1,4 +1,4 @@
-import { DeltaIcon, SearchIcon } from "../ui/icons";
+import { FileIcon, SearchIcon } from "../ui/icons";
 import { ButtonLink, Lift } from "./motion";
 
 // Phones use a short scale of text sizes across this page. Each extra size costs layout time.
@@ -10,13 +10,13 @@ const features = [
   },
   {
     icon: <SearchIcon />,
-    title: "Search across files",
-    text: "Ask one question across a whole folder, not one PDF at a time.",
+    title: "Find any document fast",
+    text: "Type part of a file or folder name, and jump straight to it.",
   },
   {
-    icon: <DeltaIcon />,
-    title: "Compare versions",
-    text: "See what changed between v1 and v2 of a contract or report, in plain words.",
+    icon: <FileIcon />,
+    title: "More than PDFs",
+    text: "Upload Word documents, text files and Markdown too, and ask about them the same way.",
   },
 ];
 

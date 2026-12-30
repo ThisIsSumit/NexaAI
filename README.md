@@ -102,7 +102,11 @@ Postgres uses host port 5433 so it does not clash with one already on 5432. To c
 
 ## Signing in
 
-Go to http://localhost:3000/signup and choose an email and a password. That creates the user and their workspace together. Nexa sends no email, so nothing proves that an address belongs to the person who signed up with it, and there is no "forgot password" link. Instead, whoever runs the app can set a password:
+Go to http://localhost:3000/signup and choose an email and a password. That creates the user and their workspace together. Nexa then emails a 6-digit code, and the account opens once it is entered. "Forgot password?" sends a code for choosing a new password, which signs the account out everywhere else.
+
+Codes work once, for 10 minutes. Only a keyed hash is stored. Each account gets 5 tries in 10 minutes and 5 emails an hour. Brevo sends the emails: set `BREVO_API_KEY` and `EMAIL_FROM`. Without a key, `pnpm dev` prints the codes in the terminal, and production refuses to create accounts.
+
+Whoever runs the app can also set a password:
 
 ```bash
 pnpm auth:set-password you@example.com
@@ -207,7 +211,7 @@ The public page at `/` lives in `apps/web/components/landing`. It is static, and
 ## Watching the worker
 
 - The worker writes one JSON object per line: each job's start, status changes, duration and result, with the document's id. File names and text are never logged.
-- `/app/admin/jobs` lists failed jobs with their reasons, and can retry them. Set `ADMIN_EMAILS` to the addresses that may open it, and run `pnpm auth:set-password` for each one, because anyone could sign up with an address. Everyone else gets a 404.
+- `/app/admin/jobs` lists failed jobs with their reasons, and can retry them. Set `ADMIN_EMAILS` to the addresses that may open it, and make sure each one has confirmed their email, by signing up or with `pnpm auth:set-password`. Everyone else gets a 404.
 - Set `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` to send unexpected errors to Sentry. Requests, cookies, addresses and database values are removed first. Problems with a user's file are logged, but not sent.
 
 ## Checks
@@ -245,7 +249,8 @@ Create the services first, then the settings, then turn on the workflow.
 
 - **Neon**: create a Postgres 17 project. Copy both connection strings, the pooled one and the direct one. The first migration turns on pgvector.
 - **Upstash**: create a Redis database with eviction **off**, because evicted keys would lose jobs. Copy the `rediss://` address.
-- **Supabase Storage**: create a private bucket, enable the S3 protocol in Storage settings, and create an S3 access key and secret. These credentials have broad storage access and bypass RLS, so keep them server-side. Copy the S3 endpoint and region from the Supabase Storage S3 settings. Use the direct storage hostname, for example `https://<project-ref>.storage.supabase.co/storage/v1/s3`.
+- **Neon Object Storage**: `neon deploy` creates the private `assets` bucket from `neon.ts` and writes its `AWS_*` settings to `.env`. On the hosts, enter those values under the `S3_*` names, because some hosts reserve the `AWS_*` ones: `AWS_ENDPOINT_URL_S3` as `S3_ENDPOINT`, `AWS_REGION` as `S3_REGION`, and so on, with `S3_FORCE_PATH_STYLE=true`. Browser uploads work without a CORS rule.
+- **Supabase Storage (alternative)**: create a private bucket, enable the S3 protocol in Storage settings, and create an S3 access key and secret. These credentials have broad storage access and bypass RLS, so keep them server-side. Copy the S3 endpoint and region from the Supabase Storage S3 settings. Use the direct storage hostname, for example `https://<project-ref>.storage.supabase.co/storage/v1/s3`.
 
   The browser uploads directly to storage, so its endpoint must allow cross-origin `PUT` requests with a `Content-Type` header from your app's address. Supabase's S3-compatible API does not currently implement `PutBucketCors`; verify the endpoint's CORS behavior with your deployed app. R2 remains an alternative if you need to set the bucket CORS policy explicitly.
 
@@ -262,6 +267,7 @@ Create the services first, then the settings, then turn on the workflow.
   ]
   ```
 
+- **Brevo**: verify a sender under Senders & Domains, and create an API key. Authenticate your own domain, or codes are likely to land in spam. Under Security > Authorized IPs, turn off blocking of unknown addresses, because Vercel's change.
 - **Sentry**: one project is enough. Its DSN goes in both Sentry settings.
 - **Vercel**: import the repository and set the root directory to `apps/web`. Choose a region near the database. `vercel.json` turns off Vercel's own deployments, because GitHub Actions makes them.
 - **Railway**: create a project with an empty service named `worker`. `railway.json` points it to `apps/worker/Dockerfile`. The same Dockerfile works as a background worker on Render.
@@ -280,6 +286,7 @@ Create the services first, then the settings, then turn on the workflow.
 | `LLM_API_KEY`                                                  | ✓   |        | Gemini key. `CHAT_MODEL` is optional                               |
 | `AUTH_SECRET`, `AUTH_URL`                                      | ✓   |        | A **new** secret, and the app's public address                     |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`                         | ✓   |        | Optional. Add the redirect URI for the public address              |
+| `BREVO_API_KEY`, `EMAIL_FROM`                                  | ✓   |        | Brevo key, and a sender verified there                             |
 | `ADMIN_EMAILS`                                                 | ✓   |        | Your own address. Then run `pnpm auth:set-password`                |
 | `SENTRY_DSN`                                                   | ✓   | ✓      | Optional                                                           |
 | `NEXT_PUBLIC_SENTRY_DSN`                                       | ✓   |        | Optional                                                           |

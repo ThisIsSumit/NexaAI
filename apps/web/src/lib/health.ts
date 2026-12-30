@@ -21,7 +21,7 @@ async function runCheck(name: string, check: Check, timeoutMs: number): Promise<
 
 export async function checkHealth(
   checks: { postgres: Check; redis: Check },
-  timeoutMs = 2_500,
+  timeoutMs = 5_000,
 ): Promise<HealthResponse> {
   const [postgres, redis] = await Promise.all([
     runCheck("postgres", checks.postgres, timeoutMs),
